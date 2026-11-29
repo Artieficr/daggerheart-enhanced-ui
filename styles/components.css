@@ -338,7 +338,7 @@
    version (V13's sidebar/chat restructuring changed it), while
    `.chat-message` is a far older, more stable class name across Foundry
    versions. Not scoped under #enhanced-ui-sheet (that ID doesn't reach
-   chat/tooltips either — see CLAUDE.md's token-scoping note). Only
+   chat/tooltips either). Only
    margin-top here (the spacing gap this was originally added for) — the
    header divider-line styling below matches the same system source
    .card-gm-notes-label above now reuses, so nothing else needs overriding;

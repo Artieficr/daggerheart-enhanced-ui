@@ -1,8 +1,6 @@
 /**
  * Shared minisheet screen-anchoring logic (`_injectContainer`/collapse/
- * expand), used by all five minisheet files — see CLAUDE.md's "Working
- * rules" for why extracting shared helpers across upstream-derived files is
- * fine in this fork. All five minisheet types anchor bottom-left, with no
+ * expand), used by all five minisheet files. All five minisheet types anchor bottom-left, with no
  * per-type centering or horizontal offset.
  */
 
@@ -13,7 +11,7 @@
 // (100), the tier every genuine Foundry ApplicationV2 window (an item
 // sheet, a Dialog, the compendium browser, etc.) renders at or above, so a
 // real window opened from the minisheet (right-click an item, say) is never
-// left rendering behind it. See CLAUDE.md's z-index tiers note.
+// left rendering behind it.
 export function containerStyleFor() {
   return "position:fixed;bottom:0;left:0;z-index:90;";
 }

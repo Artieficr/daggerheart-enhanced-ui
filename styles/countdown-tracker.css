@@ -19,7 +19,7 @@
    * core CSS puts real floating windows at --z-index-window (100) and up, so
    * this tier is deliberately kept below that, not just below the other
    * ambient widgets, so a genuine Foundry window always renders on top of
-   * it. See CLAUDE.md's z-index tiers note.
+   * it.
    */
   z-index: 75;
 }

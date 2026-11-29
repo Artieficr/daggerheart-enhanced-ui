@@ -1140,7 +1140,7 @@ function attachCardHandCardInteractions(card, actor) {
  *   `{{#if item.system.actions.size}}useItem{{else}}toChat{{/if}}` split
  *   every card template in this module already uses for its own dice-icon,
  *   so a purely narrative/passive feature now falls through to toChat() and
- *   actually posts something everyone can see. See NOTES.md.
+ *   actually posts something everyone can see.
  * - "action": one fake per-action card — calls that specific action's own
  *   action.use(), resolved fresh off the live item (not a captured
  *   reference) since the item may have re-rendered since this card was

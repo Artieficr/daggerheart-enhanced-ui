@@ -502,8 +502,7 @@ export function formatWeaponDamageDisplay(attack, { rollData = {} } = {}) {
 
 /**
  * Shared handler for a resource header's click (+1) / right-click (-1) —
- * [data-action="modifyResource"] in every full sheet and minisheet template
- * (see CLAUDE.md's "Known duplication" for who calls this).
+ * [data-action="modifyResource"] in every full sheet and minisheet template.
  *
  * The two armor branches only ever match for a character actor —
  * "system.armorScore.value" and "system.armor.system.armor.current" are
