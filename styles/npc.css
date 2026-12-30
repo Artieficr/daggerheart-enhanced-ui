@@ -1,0 +1,21 @@
+#enhanced-ui-sheet.daggerheart.sheet.actor.npc.enhanced-ui {
+  min-width: 750px;
+}
+
+#enhanced-ui-sheet .sidebar-content.npc .portrait {
+  min-height: 300px;
+  max-height: 300px;
+}
+
+#enhanced-ui-sheet .sidebar-content.npc .actor-name {
+  position: relative; /* above the portrait, so the whole name can be clicked */
+  width: 100%;
+  margin: 0;
+  padding: var(--enhancedUI-spacing-tiny);
+  transform: none;
+}
+
+/* There is no header, so this leaves room for the window buttons */
+#enhanced-ui-sheet.npc [data-application-part="mainSheet"] {
+  padding-top: var(--enhancedUI-spacing-xl);
+}

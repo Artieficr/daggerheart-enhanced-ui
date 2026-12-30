@@ -27,6 +27,7 @@
  * inventory-panel.js takes.
  */
 import { prepareActorEffectsData, isStatusEffectData } from "./helpers.js";
+import { placeMinisheets } from "./sheets/minisheets/minisheet-position.js";
 import { attachFavoritesListeners } from "./sheets/minisheets/utils-minisheet.js";
 
 const MODULE_ID = "daggerheart-enhanced-ui";
@@ -172,6 +173,7 @@ export async function renderEffectsPanel(minisheetElement, actor) {
   if (barContainer) {
     const barHtml = await foundry.applications.handlebars.renderTemplate("modules/daggerheart-enhanced-ui/templates/components/effects-bar.hbs", context);
     barContainer.innerHTML = barHtml;
+    placeMinisheets(); // an environment above the minisheet makes room for the bar
 
     // Two separate groups now (active left-anchored, disabled right-
     // anchored — see effects-bar.hbs) — both open/highlight the same panel

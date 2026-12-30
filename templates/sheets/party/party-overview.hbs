@@ -15,7 +15,7 @@
     <div class="party-overview-grid">
         {{#each members as |member|}}
         <div class="po-member">
-            <div class="po-portrait" data-action="openMemberSheet" data-actor-uuid="{{member.actorUuid}}" title="{{member.name}}">
+            <div class="po-portrait{{#if member.selected}} selected{{/if}}" data-action="openMemberSheet" data-actor-uuid="{{member.actorUuid}}" title="{{member.name}}">
                 <img src="{{member.img}}" alt="{{member.name}}" />
             </div>
             <div class="po-stats">

@@ -1,5 +1,6 @@
 import {
   hideMacrobar,
+  raiseMacrobar,
   collapseMinisheet,
   injectReopenButton,
   removeReopenButton,
@@ -25,7 +26,7 @@ import { renderCardHandWindow, getCardHandOpenState, setCardHandOpenState, rende
 import { renderInventoryWindow, renderInventoryFilterPopover, getInventoryOpenState, setInventoryOpenState } from "../../inventory-panel.js";
 import { renderEffectsPanel } from "../../effects-panel.js";
 import { renderEffectResources } from "../../effect-resources.js";
-import { injectMinisheetContainer, idleTransform, collapsedTransform } from "./minisheet-position.js";
+import { injectMinisheetContainer, slideMinisheetIn, slideMinisheetOut } from "./minisheet-position.js";
 import { buildActorPickerContext, syncPinnedMinisheet } from "./minisheet-pin.js";
 
 // CharacterMiniSheet is a static-only class scoped inside registerCharacterMiniSheet()'s
@@ -84,12 +85,15 @@ export function registerCharacterMiniSheet() {
       if (actor?.uuid === this.currentActor?.uuid) this._render();
     }
 
-    static _onUpdateItem(item) {
+    static _onUpdateItem(item, changed) {
       // .uuid, not === — more robust against an unlinked token's synthetic
       // actor object potentially not being the same reference as
       // currentActor even when it's the same logical actor.
-      if (item.parent?.uuid !== this.currentActor?.uuid) return;
-      if (item === this.currentActor.system.armor) {
+      if (!this.currentActor || item.parent?.uuid !== this.currentActor.uuid) return;
+      // Equipping and vaulting switch an item's effects on or off, which can change any stat on the minisheet.
+      // Checked on the change itself: once unequipped, armor is no longer the actor's system.armor.
+      const togglesEffects = "equipped" in (changed?.system ?? {}) || "inVault" in (changed?.system ?? {});
+      if (togglesEffects || item === this.currentActor.system.armor) {
         this._render();
       } else {
         this._renderFavorites();
@@ -101,6 +105,12 @@ export function registerCharacterMiniSheet() {
       }
     }
 
+    /** Items gained or lost (transfers included) can bring effects with them, so this redraws everything. */
+    static _onItemsChanged(item) {
+      if (!this.currentActor || item.parent?.uuid !== this.currentActor.uuid) return;
+      this._render();
+    }
+
     static async _render() {
       if (!this.currentActor) return;
 
@@ -108,6 +118,11 @@ export function registerCharacterMiniSheet() {
       // faster, later-started one's already-current result with stale data
       // — see the identical, more detailed note in minisheet-adversary.js.
       const generation = ++this._renderGeneration;
+
+      // For an effect that sits on an item, Foundry recalculates the actor only after the effect's hook, in the same
+      // synchronous run. Yielding once is enough to read current stats, and folds a burst of hooks into one redraw.
+      await null;
+      if (!this.currentActor || generation !== this._renderGeneration) return;
 
       // Preserve open-window state across re-renders. ".favorites-window"
       // alone would also match the Inventory window (it carries that class
@@ -175,25 +190,15 @@ export function registerCharacterMiniSheet() {
           setMinisheetCollapsed(true);
           collapseMinisheet(this.element, () => {
             this._unmountEffectsDisplay();
-            injectReopenButton(() => {
+            injectReopenButton(this.element, () => {
               hideMacrobar();
               this.element.style.transition = "transform 0.3s ease";
-              this.element.style.transform = idleTransform();
+              slideMinisheetIn(this.element);
               this._mountEffectsDisplay();
               setTimeout(() => applyMinisheetScale(), 310);
             });
 
-            // Animate macrobar up
-            const hotbar = document.getElementById("hotbar");
-            if (hotbar) {
-              hotbar.style.transition = "none";
-              hotbar.style.transform = `translateY(100%)`;
-              hotbar.style.display = "";
-              // Force reflow so the initial transform is applied before animating
-              hotbar.offsetHeight;
-              hotbar.style.transition = "transform 0.3s ease";
-              hotbar.style.transform = `translateY(0)`;
-            }
+            raiseMacrobar();
           });
         });
       }
@@ -227,20 +232,19 @@ export function registerCharacterMiniSheet() {
       renderEffectResources(this.element, this.currentActor);
 
       if (collapsed) {
-        const height = this.element.offsetHeight;
         this.element.style.transition = "none";
-        this.element.style.transform = collapsedTransform(height);
+        slideMinisheetOut(this.element);
         showMacrobar();
-        injectReopenButton(() => {
+        injectReopenButton(this.element, () => {
           hideMacrobar();
           this.element.style.transition = "transform 0.3s ease";
-          this.element.style.transform = idleTransform();
+          slideMinisheetIn(this.element);
           this._mountEffectsDisplay();
           setTimeout(() => applyMinisheetScale(), 310);
         });
       } else {
         this.element.style.transition = "";
-        this.element.style.transform = idleTransform();
+        slideMinisheetIn(this.element);
         applyMinisheetScale();
       }
 
@@ -275,7 +279,7 @@ export function registerCharacterMiniSheet() {
 
     static _teardown() {
       this._unmountEffectsDisplay();
-      removeReopenButton();
+      removeReopenButton(this.element);
 
       if (this._outsideClickListener) {
         document.removeEventListener("click", this._outsideClickListener);
@@ -361,6 +365,7 @@ export function registerCharacterMiniSheet() {
       const favoritesDisplayMode = game.settings.get("daggerheart-enhanced-ui", "favoritesDisplayMode");
 
       return {
+        compact: game.settings.get("daggerheart-enhanced-ui", "minisheetStyle") === "compact",
         document: actor,
         source: actor,
         actor,
@@ -370,6 +375,9 @@ export function registerCharacterMiniSheet() {
         isMinisheet: true,
         isCharacterSheet: true,
         attributes: systemContext.attributes,
+        weaponIcons: actor.items
+          .filter((item) => item.type === "weapon" && item.system.equipped)
+          .sort((a, b) => Number(!!a.system.secondary) - Number(!!b.system.secondary)),
         isDeath: actor.system.deathMoveViable,
         beastformPortrait: getBeastformPortrait(actor),
         quickAccess,
@@ -517,7 +525,12 @@ export function registerCharacterMiniSheet() {
   // listener bound here — that's what lets the toggle button gate display
   // and lets a pinned actor take over with no token controlled at all.
   Hooks.on("updateActor", CharacterMiniSheet._onUpdateActor.bind(CharacterMiniSheet));
+  Hooks.on("clientSettingChanged", (key) => {
+    if (key === "daggerheart-enhanced-ui.minisheetStyle") CharacterMiniSheet._render();
+  });
   Hooks.on("updateItem", CharacterMiniSheet._onUpdateItem.bind(CharacterMiniSheet));
+  Hooks.on("createItem", CharacterMiniSheet._onItemsChanged.bind(CharacterMiniSheet));
+  Hooks.on("deleteItem", CharacterMiniSheet._onItemsChanged.bind(CharacterMiniSheet));
   // create/delete too, not just update — the Effects & Conditions bar needs
   // to pick up a status effect the instant it's applied/removed, not only
   // when an existing effect's own data changes.

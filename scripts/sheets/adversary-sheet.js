@@ -4,9 +4,10 @@ import {
   attachSimpleResourceListeners,
   attachUsesResourceListeners,
   dismissHoverTooltip,
-  enrichGMNotes,
   modifyActorResource,
+  getActorAttackContext,
   prepareActorEffectsData,
+  prepareNPCFeatures,
   rollActorAttackDamage,
   setCardDescriptionOpen,
   toggleActorResource,
@@ -104,19 +105,16 @@ export function registerAdversarySheet() {
 
       context.hasExperiences = Object.keys(this.actor.system.experiences ?? {}).length > 0;
 
-      if (options.isFirstRender && !this.collapsedCategories) {
+      if (options.isFirstRender && this.collapsedCategories.length === 0) {
         this.collapsedCategories = this.actor.getFlag("daggerheart-enhanced-ui", "collapsedCategories") || [];
       }
       context.collapsedCategories = this.collapsedCategories || [];
 
-      const part = this.actor.system.attack.damage.main ?? this.actor.system.attack.damage.parts?.hitPoints;
-      const multiplier = part.value.flatMultiplier ?? 1;
-      const dice = part.value.dice ?? "";
-      const bonus = part.value.bonus ?? 0;
-      context.attackDamage = `${multiplier}${dice}${bonus > 0 ? " + " + bonus : bonus < 0 ? bonus : ""}`;
-      context.attackDamageType = [...part.type];
-      context.attackRange = this.actor.system.attack.range;
-      context.attack = this.actor.system.attack;
+      await this._prepareSidebarContext(context, options);
+      context.pools = this._preparePools(context.adversaryTags);
+      Object.assign(context, this._prepareColossusParts(context.colossusData));
+      Object.assign(context, getActorAttackContext(this.actor.system.attack));
+      context.attackRange = this.actor.system.attack?.range;
 
       await this._prepareFeaturesData(context);
       await this._prepareEffectsData(context);
@@ -131,53 +129,46 @@ export function registerAdversarySheet() {
 
       const featureItems = [...(context.features ?? []), ...(context.evolutionFeatures ?? [])];
 
-      context.adversaryFeatures = await Promise.all(
-        featureItems.map(async (item) => {
-          let fearCost = 0;
-          let usesData = null;
+      context.adversaryFeatures = await prepareNPCFeatures(this.actor, featureItems);
+    }
 
-          if (item.system.actions) {
-            for (const action of item.system.actions) {
-              if (action.cost) {
-                for (const cost of action.cost) {
-                  if (cost.key === "fear") {
-                    fearCost = Math.max(fearCost, cost.value);
-                  }
-                }
-              }
-              if (action.uses && action.uses.max && !usesData) {
-                const max = parseInt(action.uses.max);
-                usesData = {
-                  current: action.uses.value,
-                  max,
-                  remaining: max - action.uses.value,
-                  recovery: action.uses.recovery,
-                  actionId: action._id,
-                };
-              }
-            }
-          }
+    /** The pools in use, each with the feature that gives it, which can belong to another adversary in the scene. */
+    _preparePools(activeTags = []) {
+      if (!activeTags.length) return [];
 
-          const enrichedDescription = await foundry.applications.ux.TextEditor.enrichHTML(item.system.description, { relativeTo: item, rollData: this.actor.getRollData() });
-          const enrichedGMNotes = await enrichGMNotes(item);
+      const { scene } = this.document.token ?? this.document.getActiveTokens()[0] ?? {};
+      const features = [this.actor, ...(scene?.tokens.map((token) => token.actor) ?? [])].flatMap((actor) => actor?.system.features ?? []);
+      return Object.entries(this.actor.system.tags)
+        .filter(([, tag]) => activeTags.includes(tag))
+        .map(([id, { label, pool }]) => ({
+          id,
+          label,
+          pool,
+          feature: features.find((item) => item.system.pools?.some(({ tag }) => tag === id)),
+        }));
+    }
 
-          const tags = [
-            {
-              label: game.i18n.localize(`DAGGERHEART.CONFIG.FeatureForm.${item.system.featureForm}`),
-              tagClass: "tag-blue",
-            },
-          ];
-
-          return {
-            item,
-            tags,
-            fearCost,
-            usesData,
-            enrichedDescription,
-            enrichedGMNotes,
-          };
-        }),
-      );
+    /**
+     * Cards for the framework and parts of a colossus.
+     * @param {object} [colossusData] From the system's sidebar context. Only set for a colossus
+     */
+    _prepareColossusParts(colossusData) {
+      const parts = colossusData?.actors ?? [];
+      return {
+        colossusParts: parts.map(({ actor, role, active }) => ({
+          uuid: actor?.uuid,
+          name: actor?.name ?? game.i18n.format("DAGGERHEART.GENERAL.missingX", { x: game.i18n.localize("DOCUMENT.Actor") }),
+          img: actor?.img,
+          framework: role === "framework",
+          current: actor?.uuid === this.document.uuid,
+          active,
+        })),
+        // The system can only place parts from the framework's token
+        canPlaceColossusParts:
+          !!colossusData?.isFramework &&
+          !!this.document.token &&
+          parts.some(({ actor, role }) => role === "part" && actor && !actor.token),
+      };
     }
 
     async _prepareEffectsData(context) {
@@ -356,7 +347,7 @@ export function registerAdversarySheet() {
 
     static async _onUseActorAttack(event, target) {
       const action = this.actor.system.attack;
-      await action.use(event);
+      await action?.use(event);
     }
 
     static async _onToggleCategory(event, target) {

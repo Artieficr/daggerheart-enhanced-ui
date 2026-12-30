@@ -1,6 +1,6 @@
-import { hideMacrobar, showMacrobar, collapseMinisheet, injectReopenButton, removeReopenButton, isMinisheetCollapsed, setMinisheetCollapsed, attachFavoritesListeners } from "./utils-minisheet.js";
+import { hideMacrobar, raiseMacrobar, showMacrobar, collapseMinisheet, injectReopenButton, removeReopenButton, isMinisheetCollapsed, setMinisheetCollapsed, attachFavoritesListeners } from "./utils-minisheet.js";
 import { applyMinisheetScale } from "../../settings.js";
-import { injectMinisheetContainer, idleTransform, collapsedTransform } from "./minisheet-position.js";
+import { injectMinisheetContainer, slideMinisheetIn, slideMinisheetOut } from "./minisheet-position.js";
 import { toggleCardDescription } from "../../helpers.js";
 
 export function registerEnvironmentMiniSheet() {
@@ -185,22 +185,14 @@ export function registerEnvironmentMiniSheet() {
         closeBtn.addEventListener("click", () => {
           setMinisheetCollapsed(true);
           collapseMinisheet(this.element, () => {
-            injectReopenButton(() => {
+            injectReopenButton(this.element, () => {
               hideMacrobar();
               this.element.style.transition = "transform 0.3s ease";
-              this.element.style.transform = idleTransform();
+              slideMinisheetIn(this.element);
               setTimeout(() => applyMinisheetScale(), 310);
             });
 
-            const hotbar = document.getElementById("hotbar");
-            if (hotbar) {
-              hotbar.style.transition = "none";
-              hotbar.style.transform = `translateY(100%)`;
-              hotbar.style.display = "";
-              hotbar.offsetHeight;
-              hotbar.style.transition = "transform 0.3s ease";
-              hotbar.style.transform = `translateY(0)`;
-            }
+            raiseMacrobar();
           });
         });
       }
@@ -225,26 +217,25 @@ export function registerEnvironmentMiniSheet() {
       this._patchTooltipManager();
 
       if (collapsed) {
-        const height = this.element.offsetHeight;
         this.element.style.transition = "none";
-        this.element.style.transform = collapsedTransform(height);
+        slideMinisheetOut(this.element);
         showMacrobar();
-        injectReopenButton(() => {
+        injectReopenButton(this.element, () => {
           hideMacrobar();
           this.element.style.transition = "transform 0.3s ease";
-          this.element.style.transform = idleTransform();
+          slideMinisheetIn(this.element);
           setTimeout(() => applyMinisheetScale(), 310);
         });
       } else {
         this.element.style.transition = "";
-        this.element.style.transform = idleTransform();
+        slideMinisheetIn(this.element);
         hideMacrobar();
         applyMinisheetScale();
       }
     }
 
     static _teardown() {
-      removeReopenButton();
+      removeReopenButton(this.element);
 
       clearTimeout(this._featuresTransferTimeout);
       this._featuresTransferTimeout = null;
@@ -268,6 +259,7 @@ export function registerEnvironmentMiniSheet() {
 
     static _injectContainer() {
       this.element = injectMinisheetContainer();
+      this.element.style.zIndex = 89; // under the panels that open from a character's minisheet
     }
 
     static async _prepareContext(actor) {

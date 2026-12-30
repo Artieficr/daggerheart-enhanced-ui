@@ -12,6 +12,11 @@
   position: relative;
 }
 
+/* A set height, so wide pictures fill it too */
+#enhanced-ui-sheet .sidebar-content .portrait {
+  height: 350px;
+}
+
 #enhanced-ui-sheet .portrait img {
   width: 100%;
   height: 100%;

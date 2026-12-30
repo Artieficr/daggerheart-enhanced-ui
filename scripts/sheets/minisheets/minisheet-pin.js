@@ -14,6 +14,10 @@
  *      whichever the player last picked, else their assigned `game.user
  *      .character`, else the first owned character/companion. This is what
  *      makes the minisheet reachable with no token on the scene at all.
+ *      A GM can select any token, so nothing shows for them until they pick
+ *      someone: a token, or a member in the Party Overview widget (see
+ *      `pickMinisheetActor`). That pick lasts until they select a token,
+ *      click the member again or reload.
  *
  * Only "character" and "companion" actor types participate — the party/
  * adversary/environment minisheets are GM/scene-driven tools with no "my own
@@ -23,6 +27,7 @@
 
 import { showCharacterMiniSheetActor, teardownCharacterMiniSheet } from "./minisheet-character.js";
 import { showCompanionMiniSheetActor, teardownCompanionMiniSheet } from "./minisheet-companion.js";
+import { isMinisheetCollapsed, setMinisheetCollapsed } from "./utils-minisheet.js";
 
 const MODULE_ID = "daggerheart-enhanced-ui";
 const PINNABLE_TYPES = ["character", "companion"];
@@ -100,7 +105,11 @@ export function resolveTokenControlledActor() {
   return actor;
 }
 
+// The GM's pick from the Party Overview widget. Players' picks are remembered in the minisheetPinnedActor setting.
+let _gmPick = null;
+
 function resolvePinnedActor(actors) {
+  if (game.user.isGM) return _gmPick;
   if (!actors.length) return null;
 
   const storedUuid = getPinnedActorUuid();
@@ -147,6 +156,8 @@ export function syncPinnedMinisheet() {
   if (game.system.id !== "daggerheart") return;
   if (!game.settings.get(MODULE_ID, "enableMinisheet")) return;
 
+  Hooks.callAll(`${MODULE_ID}.minisheetSync`); // the Party Overview widget marks who is selected
+
   if (!isMinisheetVisible()) {
     teardownCharacterMiniSheet();
     teardownCompanionMiniSheet();
@@ -181,7 +192,30 @@ export function syncPinnedMinisheet() {
 }
 
 export function selectPinnedActor(uuid) {
-  setPinnedActorUuid(uuid);
+  if (game.user.isGM) _gmPick = fromUuidSync(uuid);
+  else setPinnedActorUuid(uuid);
+  syncPinnedMinisheet();
+}
+
+/** The actor the GM is viewing without a token, if any. */
+export function getPickedActor() {
+  return isMinisheetVisible() ? _gmPick : null;
+}
+
+/** Whether `pickMinisheetActor` can show this actor. */
+export function hasPickableMinisheet(actor) {
+  return game.settings.get(MODULE_ID, "enableMinisheet") && PINNABLE_TYPES.includes(actor.type);
+}
+
+/** Shows an actor's minisheet for the GM without a token, or hides it when it's the one on screen. */
+export async function pickMinisheetActor(actor) {
+  const hide = _gmPick === actor && !isMinisheetCollapsed();
+  canvas.tokens?.releaseAll();
+  _gmPick = hide ? null : actor;
+  if (!hide && isMinisheetCollapsed()) {
+    document.getElementById("minisheet-reopen-btn")?.click();
+    await setMinisheetCollapsed(false);
+  }
   syncPinnedMinisheet();
 }
 
@@ -202,7 +236,10 @@ export function registerMinisheetPin() {
   if (game.system.id !== "daggerheart") return;
   if (!game.settings.get(MODULE_ID, "enableMinisheet")) return;
 
-  Hooks.on("controlToken", () => syncPinnedMinisheet());
+  Hooks.on("controlToken", (_token, controlled) => {
+    if (controlled) _gmPick = null;
+    syncPinnedMinisheet();
+  });
   Hooks.on("createActor", () => syncPinnedMinisheet());
   Hooks.on("deleteActor", (actor) => {
     // Both settings store bare uuids with no reconciliation against
@@ -212,6 +249,7 @@ export function registerMinisheetPin() {
     // cruft in client storage over a long campaign). Prune eagerly instead
     // of waiting for a read-time reconciliation that was never written.
     if (getPinnedActorUuid() === actor.uuid) setPinnedActorUuid("");
+    if (_gmPick === actor) _gmPick = null;
     setFavoriteActor(actor.uuid, false);
     syncPinnedMinisheet();
   });

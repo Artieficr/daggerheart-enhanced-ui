@@ -1,5 +1,6 @@
 import {
   hideMacrobar,
+  raiseMacrobar,
   showMacrobar,
   collapseMinisheet,
   injectReopenButton,
@@ -14,8 +15,8 @@ import {
   unmountEffectsDisplay,
 } from "./utils-minisheet.js";
 import { applyMinisheetScale } from "../../settings.js";
-import { rollActorAttackDamage } from "../../helpers.js";
-import { injectMinisheetContainer, idleTransform, collapsedTransform } from "./minisheet-position.js";
+import { getActorAttackContext, rollActorAttackDamage } from "../../helpers.js";
+import { injectMinisheetContainer, slideMinisheetIn, slideMinisheetOut } from "./minisheet-position.js";
 import { buildActorPickerContext, syncPinnedMinisheet } from "./minisheet-pin.js";
 import { renderEffectsPanel } from "../../effects-panel.js";
 
@@ -126,23 +127,15 @@ export function registerCompanionMiniSheet() {
           setMinisheetCollapsed(true);
           collapseMinisheet(this.element, () => {
             this._unmountEffectsDisplay();
-            injectReopenButton(() => {
+            injectReopenButton(this.element, () => {
               hideMacrobar();
               this.element.style.transition = "transform 0.3s ease";
-              this.element.style.transform = idleTransform();
+              slideMinisheetIn(this.element);
               this._mountEffectsDisplay();
               setTimeout(() => applyMinisheetScale(), 310);
             });
 
-            const hotbar = document.getElementById("hotbar");
-            if (hotbar) {
-              hotbar.style.transition = "none";
-              hotbar.style.transform = `translateY(100%)`;
-              hotbar.style.display = "";
-              hotbar.offsetHeight;
-              hotbar.style.transition = "transform 0.3s ease";
-              hotbar.style.transform = `translateY(0)`;
-            }
+            raiseMacrobar();
           });
         });
       }
@@ -152,20 +145,19 @@ export function registerCompanionMiniSheet() {
       renderEffectsPanel(this.element, this.currentActor);
 
       if (collapsed) {
-        const height = this.element.offsetHeight;
         this.element.style.transition = "none";
-        this.element.style.transform = collapsedTransform(height);
+        slideMinisheetOut(this.element);
         showMacrobar();
-        injectReopenButton(() => {
+        injectReopenButton(this.element, () => {
           hideMacrobar();
           this.element.style.transition = "transform 0.3s ease";
-          this.element.style.transform = idleTransform();
+          slideMinisheetIn(this.element);
           this._mountEffectsDisplay();
           setTimeout(() => applyMinisheetScale(), 310);
         });
       } else {
         this.element.style.transition = "";
-        this.element.style.transform = idleTransform();
+        slideMinisheetIn(this.element);
         applyMinisheetScale();
       }
 
@@ -182,7 +174,7 @@ export function registerCompanionMiniSheet() {
 
     static _teardown() {
       this._unmountEffectsDisplay();
-      removeReopenButton();
+      removeReopenButton(this.element);
 
       this.currentActor = null;
 
@@ -201,25 +193,17 @@ export function registerCompanionMiniSheet() {
     // ─── CONTEXT ─────────────────────────────────────────────────────────────
 
     static async _prepareContext(actor) {
-      const part = actor.system.attack.damage.main ?? actor.system.attack.damage.parts.hitPoints;
-      const proficiency = actor.system.proficiency ?? 1;
-      const dice = part?.value.dice ?? "";
-      const bonus = part?.value.bonus ?? 0;
-      const attackDamage = `${proficiency}${dice}${bonus > 0 ? " + " + bonus : bonus < 0 ? bonus : ""}`;
-      const attackDamageType = part ? [...part.type] : [];
-
       const partnerRef = actor.system.partner;
       const partner = partnerRef ? (typeof partnerRef === "string" ? await fromUuid(partnerRef) : partnerRef) : null;
 
       return {
+        compact: game.settings.get("daggerheart-enhanced-ui", "minisheetStyle") === "compact",
         document: actor,
         source: actor,
         actor,
         showTooltip: game.settings.get("daggerheart-enhanced-ui", "showTooltip"),
         partner,
-        attack: actor.system.attack,
-        attackDamage,
-        attackDamageType,
+        ...getActorAttackContext(actor.system.attack),
         actorPicker: buildActorPickerContext(actor),
       };
     }
@@ -240,7 +224,8 @@ export function registerCompanionMiniSheet() {
         el.addEventListener("click", () => actor.sheet?.render(true));
       });
 
-      // Action roll — needs the partner to call diceRoll, mirrors system's #actionRoll
+      // Action roll, mirroring the system's #actionRoll. diceRoll redirects a companion's roll to its partner,
+      // who also pays the costs.
       this.element.querySelectorAll("[data-action='actionRoll']").forEach((el) => {
         el.addEventListener("click", async (event) => {
           event.stopPropagation();
@@ -259,28 +244,7 @@ export function registerCompanionMiniSheet() {
             hasRoll: true,
           };
 
-          const result = await partner.diceRoll(config);
-
-          // Consume resources from the partner, mirroring system's consumeResource
-          if (result?.costs?.length) {
-            const usefulResources = {
-              ...foundry.utils.deepClone(partner.system.resources),
-              fear: {
-                value: game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Resources.Fear),
-                max: game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Homebrew).maxFear,
-                reversed: false,
-              },
-            };
-            const resources = game.system.api.fields.ActionFields.CostField.getRealCosts(result.costs).map((c) => {
-              const resource = usefulResources[c.key];
-              return {
-                key: c.key,
-                value: (c.total ?? c.value) * (resource.isReversed ? 1 : -1),
-                target: resource.target,
-              };
-            });
-            await partner.modifyResource(resources);
-          }
+          await actor.diceRoll(config);
         });
       });
 
@@ -320,6 +284,9 @@ export function registerCompanionMiniSheet() {
   // controlToken listener instead — see minisheet-character.js's identical
   // note and minisheet-pin.js's own header comment.
   Hooks.on("updateActor", CompanionMiniSheet._onUpdateActor.bind(CompanionMiniSheet));
+  Hooks.on("clientSettingChanged", (key) => {
+    if (key === "daggerheart-enhanced-ui.minisheetStyle") CompanionMiniSheet._render();
+  });
   Hooks.on("updateItem", CompanionMiniSheet._onUpdateItem.bind(CompanionMiniSheet));
   // create/delete too — see the identical note in minisheet-character.js.
   Hooks.on("createActiveEffect", CompanionMiniSheet._onUpdateActiveEffect.bind(CompanionMiniSheet));

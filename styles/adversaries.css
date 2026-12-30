@@ -161,3 +161,59 @@ FEATURES
   margin: 0;
   opacity: 0.2;
 }
+
+/* ==================== 
+POOLS
+==================== */
+
+/* As close to each other as the feature cards are */
+#enhanced-ui-sheet .features-tab .card-pool + .card-pool {
+  margin-top: calc(var(--enhancedUI-spacing-tiny) - var(--enhancedUI-spacing-lg));
+}
+
+#enhanced-ui-sheet .card-pool .card-container.header .card-text,
+#enhanced-ui-sheet .card-pool .card-container.header .card-resource {
+  cursor: default;
+}
+
+#enhanced-ui-sheet .card-pool .card-controls {
+  gap: var(--enhancedUI-spacing-tiny);
+  margin-right: var(--enhancedUI-spacing-xs);
+}
+
+#enhanced-ui-sheet .card-pool .card-controls a:last-child {
+  width: 16px;
+}
+
+#enhanced-ui-sheet .card-pool .card-controls input {
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  text-align: center;
+}
+
+#enhanced-ui-sheet .card-pool.is-inactive .card-container.header {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ====================
+COLOSSUS
+==================== */
+
+/* The part this sheet belongs to */
+#enhanced-ui-sheet .colossus-part.is-current {
+  border: 1px solid var(--enhancedUI-color-border-equipped);
+}
+
+#enhanced-ui-sheet .colossus-part .card-container.header:not([data-action]) {
+  cursor: default;
+}
+
+#enhanced-ui-sheet .colossus-part .character-tags {
+  align-items: center;
+}
+
+#enhanced-ui-sheet .colossus-part .fa-warning {
+  color: var(--enhancedUI-color-tertiary);
+}

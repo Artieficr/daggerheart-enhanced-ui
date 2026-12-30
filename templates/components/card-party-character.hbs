@@ -3,13 +3,16 @@
   {{#if @root.showStats}}
   <div class="party-character-overlay">
 
-        {{!-- EVASION --}}
+    {{!-- EVASION --}}
+    {{#if evasion}}
     <div class="values-container evasion">
       <span class="value-number">{{evasion}}</span>
       <h3 class="label-hidden">{{localize "DAGGERHEART.GENERAL.evasion"}}</h3>
     </div>
+    {{/if}}
 
     {{!-- THRESHOLDS --}}
+    {{#if hitPoints.max}}
     <div class="values-container thresholds">
 
       <h3 class="threshold-damage" data-action="modifyResource" data-actor-uuid="{{actorUuid}}"
@@ -32,6 +35,7 @@
       </h3>
 
     </div>
+    {{/if}}
 
     {{#if (or primaryWeapon secondaryWeapon)}}
     <div class="equipment-container">
@@ -75,7 +79,7 @@
       {{/if}}
 
       {{!-- HOPE --}}
-      {{#if @root.showStats}}
+      {{#if (and @root.showStats hope.max)}}
       <div class="hope-container">
 
         <span class="hope-bar">
@@ -184,6 +188,7 @@
       </div>
 
       {{!-- TRAITS --}}
+      {{#if attributes.agility}}
       <div class="traits-row">
         {{#each attributes as |attribute key|}}
         <div
@@ -201,6 +206,7 @@
         </div>
         {{/each}}
       </div>
+      {{/if}}
 
     </div>
     {{/if}}

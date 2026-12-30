@@ -28,8 +28,10 @@
 }
 
 #enhanced-ui-sheet .minisheet .card-hand-window-container.pos-right {
-  left: calc(100% + 20px);
-  bottom: 20px;
+  /* Leaves room for the minisheet's close tab, and for the first card, which leans up to 40px to the left */
+  left: calc(100% + 44px);
+  /* --card-hand-lift clears the macro bar, see placeMinisheets */
+  bottom: calc(20px + var(--card-hand-lift, 0px));
 }
 
 #enhanced-ui-sheet .minisheet .card-hand-window-container:has(.card-hand-window.active) {

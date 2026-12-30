@@ -1,7 +1,9 @@
 /**
  * Party Overview widget — a small, always-on, GM-only HUD showing every
  * party member's HP, Stress, and portrait at a glance (not tied to token
- * selection, unlike the Party Mini Sheet). Draggable anywhere on screen
+ * selection, unlike the Party Mini Sheet). A click on a member shows their
+ * minisheet, selecting their token when there's one on the scene, and a
+ * double click opens their full sheet. Draggable anywhere on screen
  * (drag handle + lock toggle revealed on hover), position/lock state
  * persisted per-client via partyOverviewPosition/partyOverviewLocked.
  * Layout (horizontal columns vs. vertical rows) via partyOverviewLayout.
@@ -19,6 +21,7 @@
  */
 import { getBeastformPortrait } from "./helpers.js";
 import { attachHudDragHandle } from "./hud-drag.js";
+import { getPickedActor, hasPickableMinisheet, pickMinisheetActor } from "./sheets/minisheets/minisheet-pin.js";
 
 const MODULE_ID = "daggerheart-enhanced-ui";
 const TEMPLATE = "modules/daggerheart-enhanced-ui/templates/sheets/party/party-overview.hbs";
@@ -177,6 +180,7 @@ export function registerPartyOverview() {
           const sys = member.system;
           return {
             actorUuid: member.uuid,
+            selected: this._isSelected(member.uuid),
             name: member.name,
             img: getBeastformPortrait(member) || member.img,
             hitPointsValue: sys.resources?.hitPoints?.value ?? 0,
@@ -198,16 +202,19 @@ export function registerPartyOverview() {
       if (!this.element) return;
 
       this.element.querySelectorAll("[data-action='openMemberSheet']").forEach((el) => {
-        el.addEventListener("click", async () => {
-          const uuid = el.dataset.actorUuid;
-          if (!uuid) return;
-          const member = await fromUuid(uuid);
+        const { actorUuid } = el.dataset;
+        el.addEventListener("dblclick", async () => (await fromUuid(actorUuid))?.sheet?.render(true));
+        el.addEventListener("click", async (event) => {
+          if (event.detail > 1) return; // the second click of a double click
+          const member = await fromUuid(actorUuid);
           if (!member) return;
 
           const token = canvas.tokens?.placeables.find((t) => t.actor === member);
           if (token) {
             token.control({ releaseOthers: true });
             canvas.animatePan({ x: token.x, y: token.y });
+          } else if (hasPickableMinisheet(member)) {
+            await pickMinisheetActor(member);
           } else {
             member.sheet?.render(true);
           }
@@ -232,6 +239,20 @@ export function registerPartyOverview() {
       }
     }
 
+    // ─── SELECTION ───────────────────────────────────────────────────────────
+
+    static _isSelected(uuid) {
+      const tokens = canvas.tokens?.controlled ?? [];
+      return getPickedActor()?.uuid === uuid || tokens.some((token) => token.actor?.uuid === uuid);
+    }
+
+    /** Changes the class in place, so the ring fades in and out. */
+    static _updateSelection() {
+      this.element?.querySelectorAll(".po-portrait").forEach((el) => {
+        el.classList.toggle("selected", this._isSelected(el.dataset.actorUuid));
+      });
+    }
+
     // ─── CHANGE DETECTION ────────────────────────────────────────────────────
 
     static _onActorChange(actor) {
@@ -244,6 +265,9 @@ export function registerPartyOverview() {
   activeInstance = PartyOverview;
   PartyOverview._render();
 
+  Hooks.on("controlToken", () => PartyOverview._updateSelection());
+  Hooks.on(`${MODULE_ID}.minisheetSync`, () => PartyOverview._updateSelection());
+  Hooks.on("canvasReady", () => PartyOverview._updateSelection());
   Hooks.on("updateActor", (actor) => PartyOverview._onActorChange(actor));
   Hooks.on("updateItem", (item) => {
     if (item.parent) PartyOverview._onActorChange(item.parent);

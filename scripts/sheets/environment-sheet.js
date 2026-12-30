@@ -1,11 +1,11 @@
 import { FloatingTabs } from "../floating-tabs.js";
-import { attachUsesResourceListeners, dismissHoverTooltip, enrichGMNotes, setCardDescriptionOpen, toggleCardDescription } from "../helpers.js";
+import { attachUsesResourceListeners, dismissHoverTooltip, prepareNPCFeatures, setCardDescriptionOpen, toggleCardDescription } from "../helpers.js";
 
 export function registerEnvironmentSheet() {
   if (game.system.id !== "daggerheart") return;
 
   const registeredSheets = CONFIG.Actor.sheetClasses.environment || {};
-  const daggerheartSheet = registeredSheets["daggerheart.DhpEnvironment"];
+  const daggerheartSheet = registeredSheets["daggerheart.EnvironmentSheet"];
   if (!daggerheartSheet) return;
 
   const DaggerheartEnvironmentSheet = daggerheartSheet.cls;
@@ -81,7 +81,7 @@ export function registerEnvironmentSheet() {
 
       context.currentFear = game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Resources.Fear);
 
-      if (options.isFirstRender && !this.collapsedCategories) {
+      if (options.isFirstRender && this.collapsedCategories.length === 0) {
         this.collapsedCategories = this.actor.getFlag("daggerheart-enhanced-ui", "collapsedCategories") || [];
       }
       context.collapsedCategories = this.collapsedCategories || [];
@@ -105,53 +105,7 @@ export function registerEnvironmentSheet() {
       const featureForms = ["passive", "action", "reaction"];
       const sortedFeatures = (this.actor.system.features ?? []).sort((a, b) => (a.system.featureForm !== b.system.featureForm ? featureForms.indexOf(a.system.featureForm) - featureForms.indexOf(b.system.featureForm) : a.sort - b.sort));
 
-      context.environmentFeatures = await Promise.all(
-        sortedFeatures.map(async (item) => {
-          let fearCost = 0;
-          let usesData = null;
-
-          if (item.system.actions) {
-            for (const action of item.system.actions) {
-              if (action.cost) {
-                for (const cost of action.cost) {
-                  if (cost.key === "fear") {
-                    fearCost = Math.max(fearCost, cost.value);
-                  }
-                }
-              }
-              if (action.uses && action.uses.max && !usesData) {
-                const max = parseInt(action.uses.max);
-                usesData = {
-                  current: action.uses.value,
-                  max,
-                  remaining: max - action.uses.value,
-                  recovery: action.uses.recovery,
-                  actionId: action._id,
-                };
-              }
-            }
-          }
-
-          const enrichedDescription = await foundry.applications.ux.TextEditor.enrichHTML(item.system.description, { relativeTo: item, rollData: this.actor.getRollData() });
-          const enrichedGMNotes = await enrichGMNotes(item);
-
-          const tags = [
-            {
-              label: game.i18n.localize(`DAGGERHEART.CONFIG.FeatureForm.${item.system.featureForm}`),
-              tagClass: "tag-blue",
-            },
-          ];
-
-          return {
-            item,
-            tags,
-            fearCost,
-            usesData,
-            enrichedDescription,
-            enrichedGMNotes,
-          };
-        }),
-      );
+      context.environmentFeatures = await prepareNPCFeatures(this.actor, sortedFeatures);
     }
 
     async _preparePotentialAdversariesData(context) {
@@ -341,7 +295,7 @@ export function registerEnvironmentSheet() {
 
     async render(options = {}, _options = {}) {
       if (this.actor.limited && !this.actor.isOwner) {
-        const systemSheet = CONFIG.Actor.sheetClasses.environment["daggerheart.DhpEnvironment"];
+        const systemSheet = CONFIG.Actor.sheetClasses.environment["daggerheart.EnvironmentSheet"];
         if (systemSheet) {
           const defaultSheet = new systemSheet.cls({ document: this.actor });
           return defaultSheet.render(true, _options);

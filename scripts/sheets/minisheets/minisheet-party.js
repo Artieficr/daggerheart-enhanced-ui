@@ -1,6 +1,6 @@
-import { hideMacrobar, showMacrobar, collapseMinisheet, injectReopenButton, removeReopenButton, isMinisheetCollapsed, setMinisheetCollapsed } from "./utils-minisheet.js";
+import { attachSheetActionListeners, hideMacrobar, raiseMacrobar, showMacrobar, collapseMinisheet, injectReopenButton, removeReopenButton, isMinisheetCollapsed, setMinisheetCollapsed } from "./utils-minisheet.js";
 import { applyMinisheetScale } from "../../settings.js";
-import { injectMinisheetContainer, idleTransform, collapsedTransform } from "./minisheet-position.js";
+import { injectMinisheetContainer, slideMinisheetIn, slideMinisheetOut } from "./minisheet-position.js";
 import { getBeastformPortrait, getPartyMemberPips, getSortedPartyMembers } from "../../helpers.js";
 
 export function registerPartyMiniSheet() {
@@ -90,22 +90,14 @@ export function registerPartyMiniSheet() {
         closeBtn.addEventListener("click", () => {
           setMinisheetCollapsed(true);
           collapseMinisheet(this.element, () => {
-            injectReopenButton(() => {
+            injectReopenButton(this.element, () => {
               hideMacrobar();
               this.element.style.transition = "transform 0.3s ease";
-              this.element.style.transform = idleTransform();
+              slideMinisheetIn(this.element);
               setTimeout(() => applyMinisheetScale(), 310);
             });
 
-            const hotbar = document.getElementById("hotbar");
-            if (hotbar) {
-              hotbar.style.transition = "none";
-              hotbar.style.transform = `translateY(100%)`;
-              hotbar.style.display = "";
-              hotbar.offsetHeight;
-              hotbar.style.transition = "transform 0.3s ease";
-              hotbar.style.transform = `translateY(0)`;
-            }
+            raiseMacrobar();
           });
         });
       }
@@ -113,25 +105,24 @@ export function registerPartyMiniSheet() {
       this._attachListeners();
 
       if (collapsed) {
-        const height = this.element.offsetHeight;
         this.element.style.transition = "none";
-        this.element.style.transform = collapsedTransform(height);
+        slideMinisheetOut(this.element);
         showMacrobar();
-        injectReopenButton(() => {
+        injectReopenButton(this.element, () => {
           hideMacrobar();
           this.element.style.transition = "transform 0.3s ease";
-          this.element.style.transform = idleTransform();
+          slideMinisheetIn(this.element);
           setTimeout(() => applyMinisheetScale(), 310);
         });
       } else {
         this.element.style.transition = "";
-        this.element.style.transform = idleTransform();
+        slideMinisheetIn(this.element);
         applyMinisheetScale();
       }
     }
 
     static _teardown() {
-      removeReopenButton();
+      removeReopenButton(this.element);
 
       this.currentActor = null;
 
@@ -179,6 +170,7 @@ export function registerPartyMiniSheet() {
         document: actor,
         source: actor,
         actor,
+        isGM: game.user.isGM,
         showStats,
         partyMembersData,
       };
@@ -190,6 +182,8 @@ export function registerPartyMiniSheet() {
       if (!this.element || !this.currentActor) return;
 
       const actor = this.currentActor;
+
+      attachSheetActionListeners(this.element, actor, ["triggerRest", "tagTeamRoll", "groupRoll"]);
 
       // Open party sheet
       this.element.querySelectorAll("[data-action='openSheet']").forEach((el) => {

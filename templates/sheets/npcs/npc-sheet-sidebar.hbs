@@ -1,0 +1,46 @@
+<div class="sidebar-content npc">
+
+  <div class="portrait">
+    <img
+      src="{{document.img}}"
+      alt="{{document.name}}"
+      data-action="editImage"
+      data-edit="img"
+    />
+  </div>
+
+  <div class="adversary-info divider">
+    <h1 class="actor-name" contenteditable="plaintext-only" data-property="name"
+      placeholder="{{localize 'DAGGERHEART.GENERAL.actorName'}}">{{source.name}}</h1>
+
+    {{#if document.system.difficulty}}
+      <span class="tag">{{localize "DAGGERHEART.GENERAL.difficulty"}} {{document.system.difficulty}}</span>
+    {{/if}}
+
+    {{#if (or document.system.description document.system.motives)}}
+      <div class="divider-line"> </div>
+    {{/if}}
+
+    {{#if document.system.description}}
+      <i>{{{description}}}</i>
+    {{/if}}
+
+    {{#if document.system.motives}}
+      <div class="motivesAndTactics">
+        <b>{{localize "DAGGERHEART.ACTORS.NPC.FIELDS.motives.label"}}:</b>
+        <span>{{document.system.motives}}</span>
+      </div>
+    {{/if}}
+  </div>
+
+  <button
+    type="button"
+    class="settings-button"
+    data-action="openSettings"
+    data-tooltip-text="{{localize 'DAGGERHEART.UI.Tooltip.openSheetSettings'}}"
+    aria-label="{{localize 'DAGGERHEART.UI.Tooltip.openSheetSettings'}}"
+  >
+    <i class="fa-solid fa-gear"></i>
+  </button>
+
+</div>

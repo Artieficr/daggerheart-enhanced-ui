@@ -1,4 +1,4 @@
-<div class="minisheet companion">
+<div class="minisheet companion {{#if compact}}compact-layout{{/if}}">
 
     <div class="effects-bar-container"></div>
     <div class="effects-window-container">
@@ -19,11 +19,16 @@
     in the character minisheet template. --}}
     {{> "modules/daggerheart-enhanced-ui/templates/components/minisheet-actor-picker.hbs"}}
 
+    {{#if compact}}
+    {{> "modules/daggerheart-enhanced-ui/templates/components/minisheet-overlay.hbs" value=document.system.evasion label="DAGGERHEART.GENERAL.evasion"}}
+    {{/if}}
+
     <div class="character-information">
         <div class="header-details">
 
             <div class="values-row">
 
+                {{#unless compact}}
                 {{!-- EVASION --}}
                 <div class="values-container evasion">
                     <h3>{{localize "DAGGERHEART.GENERAL.evasion"}}</h3>
@@ -31,6 +36,7 @@
                 </div>
 
                 <span class="separator"></span>
+                {{/unless}}
 
                 {{!-- ACTION ROLL --}}
                 <div class="values-container action" data-action="actionRoll">

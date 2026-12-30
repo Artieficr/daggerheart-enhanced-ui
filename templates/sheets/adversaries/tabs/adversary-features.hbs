@@ -1,12 +1,19 @@
 <div class="tabs adversary features-tab">
   {{! ATTACK }}
+  {{#if attack}}
   <div class="values-row attack">
     <div class="values-container attack-bonus">
       <h3>{{localize "DAGGERHEART.ACTIONS.TYPES.attack.name"}}</h3>
-      <span class="value-number">+{{document.system.attackBonus}}</span>
+      <span class="value-number">{{attackBonus}}</span>
     </div>
     {{> "modules/daggerheart-enhanced-ui/templates/components/card-actor-attack.hbs"}}
   </div>
+  {{/if}}
+
+  {{! POOLS }}
+  {{#each pools}}
+  {{> "modules/daggerheart-enhanced-ui/templates/components/card-pool.hbs"}}
+  {{/each}}
 
   {{! FEATURES }}
   <div class="category-wrapper {{#if (contains @root.collapsedCategories 'adv-features')}}collapsed{{/if}}"
@@ -25,4 +32,29 @@
     </div>
 
   </div>
+
+  {{! COLOSSUS }}
+  {{#if colossusParts.length}}
+  <div class="category-wrapper {{#if (contains @root.collapsedCategories 'adv-colossus')}}collapsed{{/if}}"
+    data-category-id="adv-colossus">
+
+    <div class="category-header" data-action="toggleCategory">
+      <h2>{{localize "DAGGERHEART.CONFIG.AdversaryType.colossus.label"}}</h2>
+      <span class="line"></span>
+      {{#if canPlaceColossusParts}}
+      <a data-action="placeColossiParts" data-tooltip="DAGGERHEART.APPLICATIONS.HUD.tokenHUD.depositColossiParts">
+        <i class="fa-solid fa-arrow-turn-down"></i>
+      </a>
+      {{/if}}
+      <i class="fa-solid fa-chevron-down"></i>
+    </div>
+
+    <div class="category-content colossus">
+      {{#each colossusParts}}
+        {{> "modules/daggerheart-enhanced-ui/templates/components/card-colossus-part.hbs"}}
+      {{/each}}
+    </div>
+
+  </div>
+  {{/if}}
 </div>

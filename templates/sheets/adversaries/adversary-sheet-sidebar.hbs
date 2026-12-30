@@ -32,6 +32,13 @@
       </div>
     {{/if}}
 
+    {{#if (and (eq document.system.typeData.role 'part') document.system.typeData.adjacentParts)}}
+      <div class="motivesAndTactics">
+        <b>{{localize "DAGGERHEART.ACTORS.Adversary.colossus.adjacentSegments"}}:</b>
+        <span>{{document.system.typeData.adjacentParts}}</span>
+      </div>
+    {{/if}}
+
     {{#if hasExperiences}}
       <div class="info-header">
         <h3>{{localize "DAGGERHEART.GENERAL.Experience.plural"}}</h3>

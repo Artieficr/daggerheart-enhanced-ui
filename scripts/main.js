@@ -5,6 +5,8 @@ import { registerCardHandSettings, registerCardHandSettingsUI, applyCardHandPosi
 import { registerInventorySettings } from "./inventory-panel.js";
 import { registerEffectsSettings } from "./effects-panel.js";
 import { registerPartyOverview, registerPartyOverviewSettings, registerPartyOverviewSettingsUI } from "./party-overview.js";
+import { registerChatLabels } from "./chat-labels.js";
+import { registerChatParticles } from "./chat-particles.js";
 import { registerCountdownTracker, registerCountdownTrackerSettings, registerCountdownTrackerSettingsUI } from "./countdown-tracker.js";
 
 import { registerCharacterSheet } from "./sheets/character-sheet.js";
@@ -13,12 +15,14 @@ import { registerPartySheet } from "./sheets/party-sheet.js";
 
 import { registerAdversarySheet } from "./sheets/adversary-sheet.js";
 import { registerEnvironmentSheet } from "./sheets/environment-sheet.js";
+import { registerNPCSheet } from "./sheets/npc-sheet.js";
 
 import { registerCharacterMiniSheet } from "./sheets/minisheets/minisheet-character.js";
 import { registerCompanionMiniSheet } from "./sheets/minisheets/minisheet-companion.js";
 import { registerPartyMiniSheet } from "./sheets/minisheets/minisheet-party.js";
 import { registerAdversaryMiniSheet } from "./sheets/minisheets/minisheet-adversary.js";
 import { registerEnvironmentMiniSheet } from "./sheets/minisheets/minisheet-environment.js";
+import { registerMinisheetPlacement } from "./sheets/minisheets/minisheet-position.js";
 import { registerMinisheetPin, syncPinnedMinisheet } from "./sheets/minisheets/minisheet-pin.js";
 
 Hooks.once("init", () => {
@@ -35,6 +39,8 @@ Hooks.once("init", () => {
   registerCountdownTrackerSettingsUI();
   registerMinisheetKeybinding();
   registerMinisheetPin();
+  registerChatLabels();
+  registerChatParticles();
 });
 
 Hooks.on("ready", () => {
@@ -55,7 +61,9 @@ Hooks.once("ready", () => {
 
   registerAdversarySheet();
   registerEnvironmentSheet();
+  registerNPCSheet();
 
+  registerMinisheetPlacement();
   registerCharacterMiniSheet();
   registerCompanionMiniSheet();
   registerPartyMiniSheet();

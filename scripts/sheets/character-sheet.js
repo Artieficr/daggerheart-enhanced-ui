@@ -9,6 +9,7 @@ import {
   formatWeaponDamageDisplay,
   getBeastformPortrait,
   modifyActorResource,
+  notifyItemTransfer,
   prepareActorEffectsData,
   prepareActorInventoryData,
   recallDomainCardFromVault,
@@ -39,7 +40,6 @@ export function registerCharacterSheet() {
     openCards = new Set();
     hoveredCompactCard = null;
 
-    static draggedItem = null;
 
     static DEFAULT_OPTIONS = foundry.utils.mergeObject(
       super.DEFAULT_OPTIONS,
@@ -794,26 +794,18 @@ export function registerCharacterSheet() {
       const item = fromUuidSync(itemUuid);
       if (!item) return;
 
-      if (item.parent === this.actor) {
-        EnhancedCharacterSheet.draggedItem = {
-          itemId: item.id,
-          actorId: this.actor.id,
-          itemName: item.name,
-        };
-      }
-
-      const dragData = { type: "Item", uuid: item.uuid };
-
-      if (item.parent) {
-        dragData.actorId = item.parent.id;
-        dragData.data = item.toObject();
-      }
-
+      // No embedded `data`: Foundry would rebuild the item from it as an unowned copy, and the system's transfer
+      // needs the owned original.
+      const dragData = { ...item.toDragData(), originActor: this.actor.uuid, originId: item.id };
       event.dataTransfer.setData("text/plain", JSON.stringify(dragData));
     }
 
     async _onDrop(event) {
-      const data = foundry.applications.ux.TextEditor.getDragEventData(event);
+      // Cards, the Quick Access list and the sheet itself are all drop targets. This has to run before the first
+      // await, or the event bubbles and the same drop is handled more than once.
+      event.stopPropagation();
+
+      const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
 
       if (data && data.type === "Divider") {
         const quickAccessArea = event.target.closest(".favorites-list");
@@ -850,8 +842,8 @@ export function registerCharacterSheet() {
         return super._onDrop?.(event);
       }
 
-      const item = await fromUuid(data.uuid);
-      if (!item && !data.uuid?.startsWith("divider-")) return;
+      // Sync, because the drag data can't be read again by super._onDrop once the event is over.
+      const item = fromUuidSync(data.uuid, { strict: false });
 
       const quickAccessArea = event.target.closest(".favorites-list");
       const container = quickAccessArea?.closest(".favorites-container");
@@ -901,7 +893,7 @@ export function registerCharacterSheet() {
         return false;
       }
 
-      if (item.parent === this.actor) {
+      if (item?.parent === this.actor) {
         event.preventDefault();
         event.stopPropagation();
 
@@ -931,25 +923,31 @@ export function registerCharacterSheet() {
         return false;
       }
 
-      if (item.parent && item.parent.type === "character") {
-        event.preventDefault();
-        event.stopPropagation();
+      const isCharacterItem = item?.parent?.type === "character";
+      if (isCharacterItem && !item.isInventoryItem) return this._moveCharacterItem(item);
 
-        const sourceItem = item;
-        const sourceActor = item.parent;
+      return super._onDrop(event);
+    }
 
-        const itemData = item.toObject();
-        const createdItems = await this.actor.createEmbeddedDocuments("Item", [itemData]);
+    async _onDropItem(event, item) {
+      const source = item.actor;
+      const result = await super._onDropItem(event, item);
+      if (item.isInventoryItem) notifyItemTransfer(result, item, source, this.actor);
+      return result;
+    }
 
-        if (createdItems && createdItems.length > 0) {
-          await sourceActor.deleteEmbeddedDocuments("Item", [sourceItem.id]);
-          ui.notifications.info(game.i18n.format("daggerheart-enhanced-ui.notifications.transferredTo", { item: sourceItem.name, target: this.actor.name }));
-        }
-
-        return false;
-      } else {
-        return super._onDrop?.(event);
+    /** Moves a domain card or feature from another character. The system's own transfer only covers inventory items. */
+    async _moveCharacterItem(item) {
+      const source = item.actor;
+      if (!source.isOwner || !this.actor.isOwner) {
+        ui.notifications.error(game.i18n.format("DAGGERHEART.UI.Notifications.lackingItemTransferPermission", { user: game.user.name, target: this.actor.name }));
+        return;
       }
+
+      const created = await this.actor.createEmbeddedDocuments("Item", [item.toObject()]);
+      if (!created?.length) return;
+      await source.deleteEmbeddedDocuments("Item", [item.id]);
+      notifyItemTransfer(created, item, source, this.actor);
     }
 
     static async _onNavigateToCard(event, target) {
@@ -1122,31 +1120,5 @@ export function registerCharacterSheet() {
     types: ["character"],
     makeDefault: true,
     label: "DH Enhanced UI",
-  });
-
-  Hooks.on("preCreateItem", async (item, data, options, userId) => {
-    if (!EnhancedCharacterSheet.draggedItem) return;
-    if (userId !== game.user.id) return;
-
-    const dragData = EnhancedCharacterSheet.draggedItem;
-
-    if (item.parent?.type === "character" && item.parent?.id !== dragData.actorId) {
-      setTimeout(async () => {
-        const sourceActor = game.actors.get(dragData.actorId);
-        if (sourceActor) {
-          const sourceItem = sourceActor.items.get(dragData.itemId);
-          if (sourceItem) {
-            await sourceActor.deleteEmbeddedDocuments("Item", [dragData.itemId]);
-            ui.notifications.info(game.i18n.format("daggerheart-enhanced-ui.notifications.transferredFrom", { item: dragData.itemName, source: sourceActor.name }));
-          }
-        }
-
-        EnhancedCharacterSheet.draggedItem = null;
-      }, 50);
-    }
-  });
-
-  document.addEventListener("dragend", () => {
-    EnhancedCharacterSheet.draggedItem = null;
   });
 }

@@ -86,7 +86,8 @@
 
 
 
-        {{#if (eq item.system.resource.type 'simple')}}
+        {{!-- Weapons with reload have a button for it on the character sheet --}}
+        {{#if (and (eq item.system.resource.type 'simple') (not (and @root.isCharacterSheet item.system.hasReload)))}}
 
         {{> "modules/daggerheart-enhanced-ui/templates/components/res-simple.hbs"}}
 
@@ -127,6 +128,19 @@
       <div class="card-controls">
 
         {{#if @root.isCharacterSheet}}
+
+        {{#if (and item.system.hasReload (eq item.system.resource.type 'simple'))}}
+        <a class="{{#if item.system.needsReload}}unequipped{{/if}}" data-action="toggleItemReload"
+          data-tooltip="DAGGERHEART.GENERAL.Resource.{{ifThen item.system.needsReload 'unloaded' 'loaded'}}">
+          <i class="fa-solid fa-gun {{#unless item.system.needsReload}}equipped{{/unless}}"></i>
+        </a>
+        {{/if}}
+        {{#if item.system.itemFeatures.versatile}}
+        <a class="{{#unless item.flags.daggerheart.versatileActive}}unequipped{{/unless}}" data-action="toggleVersatileWeapon"
+          data-tooltip="DAGGERHEART.UI.Tooltip.toggleVersatile">
+          <i class="fa-solid fa-right-left {{#if item.flags.daggerheart.versatileActive}}equipped{{/if}}"></i>
+        </a>
+        {{/if}}
 
         <a class="{{#unless item.system.equipped}}unequipped{{/unless}} equip" data-action="toggleEquipItem"
 

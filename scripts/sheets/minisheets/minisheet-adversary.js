@@ -1,5 +1,6 @@
 import {
   hideMacrobar,
+  raiseMacrobar,
   showMacrobar,
   collapseMinisheet,
   injectReopenButton,
@@ -10,13 +11,14 @@ import {
   attachToggleResourceListeners,
   attachFavoritesListeners,
   attachReactionRollListeners,
+  attachSheetActionListeners,
   patchMinisheetTooltipManager,
   mountEffectsDisplay,
   unmountEffectsDisplay,
 } from "./utils-minisheet.js";
 import { applyMinisheetScale } from "../../settings.js";
-import { rollActorAttackDamage } from "../../helpers.js";
-import { injectMinisheetContainer, idleTransform, collapsedTransform } from "./minisheet-position.js";
+import { getActorAttackContext, rollActorAttackDamage } from "../../helpers.js";
+import { injectMinisheetContainer, slideMinisheetIn, slideMinisheetOut } from "./minisheet-position.js";
 import { toggleCardDescription } from "../../helpers.js";
 import { renderEffectsPanel } from "../../effects-panel.js";
 
@@ -75,7 +77,14 @@ export function registerAdversaryMiniSheet() {
     }
 
     static _onUpdateActor(actor) {
-      if (actor?.uuid === this.currentActor?.uuid) this._render();
+      if (actor?.uuid === this.currentActor?.uuid) return this._render();
+
+      // A colossus part takes stress, thresholds and experiences from its framework. The system syncs them after
+      // this hook, so the part's data is prepared again before rendering.
+      if (actor && actor.uuid === this.currentActor?.system.typeData?.frameworkActor?.uuid) {
+        this.currentActor.reset();
+        this._render();
+      }
     }
 
     static _onUpdateItem(item) {
@@ -169,23 +178,15 @@ export function registerAdversaryMiniSheet() {
           setMinisheetCollapsed(true);
           collapseMinisheet(this.element, () => {
             this._unmountEffectsDisplay();
-            injectReopenButton(() => {
+            injectReopenButton(this.element, () => {
               hideMacrobar();
               this.element.style.transition = "transform 0.3s ease";
-              this.element.style.transform = idleTransform();
+              slideMinisheetIn(this.element);
               this._mountEffectsDisplay();
               setTimeout(() => applyMinisheetScale(), 310);
             });
 
-            const hotbar = document.getElementById("hotbar");
-            if (hotbar) {
-              hotbar.style.transition = "none";
-              hotbar.style.transform = `translateY(100%)`;
-              hotbar.style.display = "";
-              hotbar.offsetHeight;
-              hotbar.style.transition = "transform 0.3s ease";
-              hotbar.style.transform = `translateY(0)`;
-            }
+            raiseMacrobar();
           });
         });
       }
@@ -202,20 +203,19 @@ export function registerAdversaryMiniSheet() {
       renderEffectsPanel(this.element, this.currentActor);
 
       if (collapsed) {
-        const height = this.element.offsetHeight;
         this.element.style.transition = "none";
-        this.element.style.transform = collapsedTransform(height);
+        slideMinisheetOut(this.element);
         showMacrobar();
-        injectReopenButton(() => {
+        injectReopenButton(this.element, () => {
           hideMacrobar();
           this.element.style.transition = "transform 0.3s ease";
-          this.element.style.transform = idleTransform();
+          slideMinisheetIn(this.element);
           this._mountEffectsDisplay();
           setTimeout(() => applyMinisheetScale(), 310);
         });
       } else {
         this.element.style.transition = "";
-        this.element.style.transform = idleTransform();
+        slideMinisheetIn(this.element);
         applyMinisheetScale();
       }
 
@@ -232,7 +232,7 @@ export function registerAdversaryMiniSheet() {
 
     static _teardown() {
       this._unmountEffectsDisplay();
-      removeReopenButton();
+      removeReopenButton(this.element);
 
       if (this._outsideClickListener) {
         document.removeEventListener("click", this._outsideClickListener);
@@ -260,15 +260,8 @@ export function registerAdversaryMiniSheet() {
       // enriched descriptions, usesData, fearCost, tags, etc. for free.
       const systemContext = await actor.sheet._prepareContext({});
 
-      // Build attackDamage string
-      const part = actor.system.attack.damage.main ?? actor.system.attack.damage.parts.hitPoints;
-      const multiplier = part?.value.flatMultiplier ?? 1;
-      const dice = part?.value.dice ?? "";
-      const bonus = part?.value.bonus ?? 0;
-      const attackDamage = `${multiplier}${dice}${bonus > 0 ? " + " + bonus : bonus < 0 ? bonus : ""}`;
-      const attackDamageType = part ? [...part.type] : [];
-
       return {
+        compact: game.settings.get("daggerheart-enhanced-ui", "minisheetStyle") === "compact",
         document: actor,
         source: actor,
         actor,
@@ -282,9 +275,9 @@ export function registerAdversaryMiniSheet() {
         // actor.sheet._prepareContext({}) above, so it needs re-tagging here
         // rather than at the source.
         adversaryFeatures: (systemContext.adversaryFeatures ?? []).map((f) => ({ ...f, isMinisheet: true })),
-        attackDamage,
-        attackDamageType,
-        attack: actor.system.attack,
+        pools: systemContext.pools ?? [],
+        adversaryTagsDisabled: systemContext.adversaryTagsDisabled,
+        ...getActorAttackContext(actor.system.attack),
       };
     }
 
@@ -299,6 +292,10 @@ export function registerAdversaryMiniSheet() {
       attachResourceListeners(this.element, actor);
       attachToggleResourceListeners(this.element, actor);
       attachReactionRollListeners(this.element, actor);
+      attachSheetActionListeners(this.element, actor, ["increasePoolValue", "decreasePoolValue"]);
+      this.element.querySelectorAll(".card-pool input").forEach((input) => {
+        input.addEventListener("change", () => actor.update({ [input.name]: Math.max(0, input.valueAsNumber || 0) }));
+      });
 
       // Open full sheet on portrait click
       this.element.querySelectorAll("[data-action='openSheet']").forEach((el) => {
@@ -311,7 +308,7 @@ export function registerAdversaryMiniSheet() {
           event.preventDefault();
           event.stopPropagation();
           const action = actor.system.attack;
-          await action.use(event);
+          await action?.use(event);
         });
       });
 
@@ -383,6 +380,9 @@ export function registerAdversaryMiniSheet() {
 
   Hooks.on("controlToken", AdversaryMiniSheet._onControlToken.bind(AdversaryMiniSheet));
   Hooks.on("updateActor", AdversaryMiniSheet._onUpdateActor.bind(AdversaryMiniSheet));
+  Hooks.on("clientSettingChanged", (key) => {
+    if (key === "daggerheart-enhanced-ui.minisheetStyle") AdversaryMiniSheet._render();
+  });
   Hooks.on("updateItem", AdversaryMiniSheet._onUpdateItem.bind(AdversaryMiniSheet));
   // create/delete too — see the identical note in minisheet-character.js.
   Hooks.on("createActiveEffect", AdversaryMiniSheet._onUpdateActiveEffect.bind(AdversaryMiniSheet));

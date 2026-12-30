@@ -1,4 +1,6 @@
-import { scaleTransformFor, transformOriginFor } from "./sheets/minisheets/minisheet-position.js";
+import { refreshChatParticles } from "./chat-particles.js";
+import { placeMinisheets, scaleTransformFor, transformOriginFor } from "./sheets/minisheets/minisheet-position.js";
+import { refreshMacrobar } from "./sheets/minisheets/utils-minisheet.js";
 
 export function registerSettings() {
 
@@ -22,6 +24,17 @@ export function registerSettings() {
     config: true,
     type: Boolean,
     default: true,
+  });
+
+  // Critical particles
+  game.settings.register("daggerheart-enhanced-ui", "criticalParticles", {
+    name: "daggerheart-enhanced-ui.settings.criticalParticles.name",
+    hint: "daggerheart-enhanced-ui.settings.criticalParticles.hint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => refreshChatParticles(),
   });
 
   // Minisheets
@@ -65,7 +78,30 @@ export function registerSettings() {
     default: [],
   });
 
-  // Minisheet Style
+  // Minisheet Style. The character, companion and adversary minisheets render again on clientSettingChanged.
+  game.settings.register("daggerheart-enhanced-ui", "minisheetStyle", {
+    name: "daggerheart-enhanced-ui.settings.minisheetStyle.name",
+    hint: "daggerheart-enhanced-ui.settings.minisheetStyle.hint",
+    scope: "client",
+    config: true,
+    type: String,
+    choices: {
+      expanded: "daggerheart-enhanced-ui.settings.minisheetStyle.choices.expanded",
+      compact: "daggerheart-enhanced-ui.settings.minisheetStyle.choices.compact",
+    },
+    default: "expanded",
+  });
+
+  // Macro Bar
+  game.settings.register("daggerheart-enhanced-ui", "keepMacrobar", {
+    name: "daggerheart-enhanced-ui.settings.keepMacrobar.name",
+    hint: "daggerheart-enhanced-ui.settings.keepMacrobar.hint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => refreshMacrobar(),
+  });
 
   //Minisheet Transform
   game.settings.register("daggerheart-enhanced-ui", "minisheetScale", {
@@ -150,6 +186,7 @@ export function applyMinisheetScale(value) {
   if (wrapper) {
     wrapper.style.transform = scaleTransformFor(scale);
     wrapper.style.transformOrigin = transformOriginFor();
+    placeMinisheets();
   }
 }
 

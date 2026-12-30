@@ -396,6 +396,11 @@ CHARACTER INFORMATION
 
 /* TRAITS ////////// */
 
+/* Only a real row in the compact layout. In the expanded one, its two rows take their places in the column. */
+#enhanced-ui-sheet .minisheet .resources-traits-row {
+  display: contents;
+}
+
 #enhanced-ui-sheet .minisheet .traits-row .trait-container {
   flex-direction: row;
   background: var(--enhancedUI-gradient-card);
@@ -1043,6 +1048,28 @@ PARTY MINISHEET
   mask-image: linear-gradient(270deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 100%);
 }
 
+/* Over the party's picture, whose last 40px are under the members */
+#enhanced-ui-sheet .minisheet.party .party-buttons {
+  position: absolute;
+  z-index: 1;
+  bottom: var(--enhancedUI-spacing-xs);
+  left: 0;
+  width: 190px;
+  height: 32px;
+  justify-content: center;
+  pointer-events: none; /* the picture stays clickable beside the buttons */
+}
+
+#enhanced-ui-sheet .minisheet.party .party-buttons button {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  /* The gradient is see-through, so it needs the sheet's dark color behind it */
+  background: var(--enhancedUI-gradient-card), var(--enhancedUI-color-background-dark);
+}
+
 #enhanced-ui-sheet .minisheet.party .character-information {
   padding: var(--enhancedUI-spacing-xs);
   gap: var(--enhancedUI-spacing-tiny);
@@ -1120,6 +1147,302 @@ PARTY MINISHEET
 }
 
 /* //////////////////////////////
+COMPACT LAYOUT
+The "Mini Sheet Style" setting, for the character, companion and adversary minisheets. The class isn't called
+"compact" because cards already use that name.
+////////////////////////////// */
+
+#enhanced-ui-sheet .minisheet.compact-layout.character {
+  min-width: 656px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout.adversary {
+  min-width: 560px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout.companion {
+  min-width: 460px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .portrait {
+  align-self: stretch;
+  min-width: 200px;
+  max-width: 200px;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Out of the flow, so the boxes beside it decide the height */
+#enhanced-ui-sheet .minisheet.compact-layout .portrait > img {
+  position: absolute;
+  inset: 0;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .character-information {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: var(--enhancedUI-spacing-xs) var(--enhancedUI-spacing-xs) var(--enhancedUI-spacing-xs) 0;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .header-details,
+#enhanced-ui-sheet .minisheet.compact-layout .resources-traits-row,
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row,
+#enhanced-ui-sheet .minisheet.compact-layout .values-row.attack {
+  gap: var(--enhancedUI-spacing-tiny);
+}
+
+/* PORTRAIT OVERLAY ////////// */
+
+#enhanced-ui-sheet .minisheet-overlay {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200px;
+  padding: var(--enhancedUI-spacing-xs);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .values-container {
+  display: flex;
+  align-items: center;
+  height: var(--enhancedUI-spacing-xl);
+  background: var(--enhancedUI-color-background-input);
+  border: 1px solid var(--enhancedUI-color-border);
+  border-radius: var(--enhancedUI-border-radius);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* Evasion or Difficulty: the name slides out on hover */
+#enhanced-ui-sheet .minisheet-overlay .portrait-value {
+  width: fit-content;
+  padding: 0 var(--enhancedUI-spacing-sm);
+  overflow: hidden;
+  cursor: default;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .portrait-value h3 {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding-left: 0;
+  transition: all 0.2s ease;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .portrait-value:hover h3 {
+  max-width: 15ch;
+  opacity: 1;
+  padding-left: var(--enhancedUI-spacing-sm);
+}
+
+#enhanced-ui-sheet .minisheet-overlay .thresholds {
+  justify-content: space-evenly;
+  padding: 0 var(--enhancedUI-spacing-xs);
+}
+
+#enhanced-ui-sheet .minisheet-overlay .thresholds:has(.threshold-damage:hover) {
+  box-shadow: 0px 0px 9px -1px var(--enhancedUI-color-border);
+}
+
+#enhanced-ui-sheet .minisheet-overlay .threshold-damage {
+  padding: var(--enhancedUI-spacing-tiny);
+  cursor: pointer;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .threshold-damage:hover {
+  color: var(--enhancedUI-color-tertiary) !important;
+}
+
+/* Equipped weapons: round icons that roll the attack, with the duality die on hover */
+#enhanced-ui-sheet .minisheet-overlay .equipment-container {
+  position: absolute;
+  top: var(--enhancedUI-spacing-xs);
+  right: var(--enhancedUI-spacing-xs);
+  display: flex;
+  flex-direction: column;
+  gap: var(--enhancedUI-spacing-tiny);
+  pointer-events: auto;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon {
+  position: relative;
+  width: var(--enhancedUI-spacing-xl);
+  height: var(--enhancedUI-spacing-xl);
+  border: 1px solid var(--enhancedUI-color-border);
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon .icon {
+  width: 100%;
+  height: 100%;
+  border: none;
+  object-fit: cover;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon .dice-roll {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: auto;
+  height: 22px;
+  border: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon:hover {
+  box-shadow: 0px 0px 9px -1px var(--enhancedUI-color-border);
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon:hover .icon {
+  filter: brightness(0.2);
+}
+
+#enhanced-ui-sheet .minisheet-overlay .equipment-icon:hover .dice-roll {
+  opacity: 1;
+}
+
+/* The effect trackers and the character switcher keep clear of the numbers above and below them */
+#enhanced-ui-sheet .minisheet.compact-layout .effect-resources {
+  top: 40px;
+  bottom: 40px;
+  height: auto;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .minisheet-actor-picker {
+  width: 200px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .minisheet-actor-picker-toggles {
+  bottom: 48px;
+}
+
+/* HOPE AND BUTTONS ////////// */
+
+#enhanced-ui-sheet .minisheet.compact-layout .hope-row {
+  justify-content: space-between;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .hope-container {
+  flex: none;
+  padding: 0 var(--enhancedUI-spacing-md);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .hope-container h3 {
+  display: none;
+}
+
+/* Tighter from the 7th Hope on */
+#enhanced-ui-sheet .minisheet.compact-layout .hope-container .hope-bar:has(.hope-value:nth-child(7)) {
+  gap: 6px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .tab-button-container .tab-button {
+  justify-content: center;
+  padding: 0 var(--enhancedUI-spacing-sm);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .tab-button-container h3 {
+  white-space: nowrap;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .btn-container {
+  gap: var(--enhancedUI-spacing-tiny);
+}
+
+/* RESOURCES AND TRAITS ////////// */
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-traits-row {
+  display: flex;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row .resource-container {
+  grid-template-columns: 18px 1fr 52px;
+  flex: none;
+  height: var(--enhancedUI-spacing-xl);
+  gap: var(--enhancedUI-spacing-xs);
+  padding: 0 var(--enhancedUI-spacing-xs);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row .resource-container .resource-header {
+  height: 100%;
+  padding: 0;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row .resource-container .resource-header i {
+  margin: 0;
+  font-size: var(--enhancedUI-font-size-md);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .resources-row .resource-number {
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .traits-row {
+  display: grid;
+  grid-template: repeat(3, var(--enhancedUI-spacing-xl)) / repeat(2, 87px);
+  grid-auto-flow: column;
+  gap: var(--enhancedUI-spacing-tiny);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout .traits-row .trait-container {
+  gap: 0;
+  padding: 0 var(--enhancedUI-spacing-xs);
+}
+
+/* ADVERSARY AND COMPANION ////////// */
+
+#enhanced-ui-sheet .minisheet.compact-layout.adversary .tab-button-container {
+  flex: none;
+  flex-direction: column;
+  height: auto;
+  gap: var(--enhancedUI-spacing-tiny);
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout.adversary .tab-button-container > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--enhancedUI-spacing-xl);
+  padding: 0 var(--enhancedUI-spacing-sm);
+  border: 1px solid var(--enhancedUI-color-border);
+  border-radius: var(--enhancedUI-border-radius);
+  background: var(--enhancedUI-gradient-card);
+  cursor: pointer;
+}
+
+#enhanced-ui-sheet .minisheet.compact-layout.adversary .tab-button-container .reaction:hover {
+  box-shadow: 0px 0px 9px -1px var(--enhancedUI-color-border);
+}
+
+/* //////////////////////////////
+ABOVE THE MACRO BAR
+"Keep Macro Bar Visible" setting, when there's no room beside the bar
+////////////////////////////// */
+
+#enhanced-ui-sheet.above-macrobar .minisheet,
+#enhanced-ui-sheet.above-macrobar .minisheet::before {
+  border-radius: 0 var(--enhancedUI-border-radius) var(--enhancedUI-border-radius) 0;
+}
+
+#enhanced-ui-sheet.above-macrobar .minisheet .portrait {
+  border-radius: 0;
+}
+
+/* //////////////////////////////
 TOGGLE BUTTON
 ////////////////////////////// */
 
@@ -1141,6 +1464,16 @@ TOGGLE BUTTON
 .toggle-minisheet:hover {
   box-shadow: 0px 0px 9px -1px #4f5989;
   opacity: 1;
+}
+
+/* A slim tab on the minisheet's right edge, because its left edge is the edge of the screen */
+.toggle-minisheet.close {
+  left: 100%;
+  width: 20px;
+  height: 40px;
+  padding: 0;
+  border-left: none;
+  border-radius: 0 8px 8px 0;
 }
 
 #hotbar {

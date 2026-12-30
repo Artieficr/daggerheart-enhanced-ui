@@ -1,4 +1,4 @@
-<div class="card-wrapper effects {{#if item.disabled}}inactive{{/if}}" draggable="false" data-item-uuid="{{item.uuid}}">
+<div class="card-wrapper effects {{#unless item.active}}inactive{{/unless}}" draggable="false" data-item-uuid="{{item.uuid}}">
 
   <div class="card-container header" data-item-uuid="{{item.uuid}}" data-type="effect">
 
@@ -21,6 +21,9 @@
       </div>
 
       <div class="card-controls">
+        {{#if suppressedMessage}}
+        <span class="effect-suppressed" data-tooltip="{{suppressedMessage}}"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        {{/if}}
         <a data-action="toggleEffect"
           data-tooltip="DAGGERHEART.UI.Tooltip.{{ifThen item.disabled 'enableEffect' 'disableEffect' }}">
           <i class="{{ifThen item.disabled 'fa-solid fa-toggle-off' 'fa-solid fa-toggle-on'}}"></i>

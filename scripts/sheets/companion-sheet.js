@@ -1,11 +1,11 @@
 import { FloatingTabs } from "../floating-tabs.js";
-import { dismissHoverTooltip, modifyActorResource, prepareActorEffectsData, rollActorAttackDamage, setCardDescriptionOpen, toggleActorResource, toggleCardDescription } from "../helpers.js";
+import { dismissHoverTooltip, getActorAttackContext, modifyActorResource, prepareActorEffectsData, rollActorAttackDamage, setCardDescriptionOpen, toggleActorResource, toggleCardDescription } from "../helpers.js";
 
 export function registerCompanionSheet() {
   if (game.system.id !== "daggerheart") return;
 
   const registeredSheets = CONFIG.Actor.sheetClasses.companion || {};
-  const daggerheartSheet = registeredSheets["daggerheart.DhCompanionSheet"];
+  const daggerheartSheet = registeredSheets["daggerheart.CompanionSheet"];
   if (!daggerheartSheet) return;
 
   const DaggerheartCompanionSheet = daggerheartSheet.cls;
@@ -64,7 +64,7 @@ export function registerCompanionSheet() {
       context.showTooltip = game.settings.get("daggerheart-enhanced-ui", "showTooltip");
 
       // Collapsed categories
-      if (options.isFirstRender && !this.collapsedCategories) {
+      if (options.isFirstRender && this.collapsedCategories.length === 0) {
         this.collapsedCategories = this.actor.getFlag("daggerheart-enhanced-ui", "collapsedCategories") || [];
       }
       context.collapsedCategories = this.collapsedCategories || [];
@@ -75,13 +75,7 @@ export function registerCompanionSheet() {
       }
 
       // Attack data
-      const part = this.actor.system.attack.damage.main ?? this.actor.system.attack.damage.parts?.hitPoints;
-      const proficiency = this.actor.system.proficiency ?? 1;
-      const dice = part.value.dice ?? "";
-      const bonus = part.value.bonus ?? 0;
-      context.attackDamage = `${proficiency}${dice}${bonus > 0 ? " + " + bonus : bonus < 0 ? bonus : ""}`;
-      context.attackDamageType = [...part.type];
-      context.attack = this.actor.system.attack;
+      Object.assign(context, getActorAttackContext(this.actor.system.attack));
 
       // Check if has experiences
       context.hasExperiences = Object.keys(this.actor.system.experiences ?? {}).length > 0;
@@ -250,7 +244,7 @@ export function registerCompanionSheet() {
 
     async render(options = {}, _options = {}) {
       if (this.actor.limited && !this.actor.isOwner) {
-        const systemSheet = CONFIG.Actor.sheetClasses.companion["daggerheart.DhCompanionSheet"];
+        const systemSheet = CONFIG.Actor.sheetClasses.companion["daggerheart.CompanionSheet"];
         if (systemSheet) {
           const defaultSheet = new systemSheet.cls({ document: this.actor });
           return defaultSheet.render(true, _options);

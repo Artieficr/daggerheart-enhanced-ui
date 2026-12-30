@@ -90,9 +90,73 @@
   --enhancedUI-gradient-currency: linear-gradient(90deg, rgb(232, 138, 71, 0.12) 0%, rgb(243, 194, 103, 0.3) 100%);
   --enhancedUI-gradient-trait: linear-gradient(0deg, rgba(104, 79, 89, 0.12) 0%, rgba(79, 89, 137, 0.3) 100%);
   --enhancedUI-gradient-spellcast-trait: linear-gradient(0deg, rgba(104, 79, 89, 0.12) 0%, rgba(104, 176, 181, 0.3) 100%);
+  --enhancedUI-color-currency: #c8a15b;
+  --enhancedUI-gradient-fear: linear-gradient(151.21deg, #6b5fed 7.21%, #50248b 92.79%);
+  --enhancedUI-gradient-mask-card: linear-gradient(270deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 70%);
+  --enhancedUI-gradient-mask-card-eased: linear-gradient(270deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.08) 15%, rgba(0, 0, 0, 0.25) 30%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.75) 60%, rgba(0, 0, 0, 0.92) 75%, rgba(0, 0, 0, 1) 90%);
+  --enhancedUI-gradient-mask-chat: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 80%);
+  --enhancedUI-gradient-mask-item: linear-gradient(-90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.3) 100%);
+  --enhancedUI-gradient-selected: linear-gradient(90deg, rgba(79, 89, 137, 0.5) 0%, rgba(79, 89, 137, 0.8) 100%);
+  --enhancedUI-shadow-hover: 0px 0px 9px -1px var(--enhancedUI-color-border);
   --enhancedUI-gradient-line-left: linear-gradient(90deg, rgba(79, 89, 137, 0) 0%, rgba(79, 89, 137, 1) 100%);
   --enhancedUI-gradient-line-right: linear-gradient(260deg, rgba(79, 89, 137, 0) 0%, rgba(79, 89, 137, 1) 100%);
   --enhancedUI-gradient-line-middle: linear-gradient(260deg, rgba(79, 89, 137, 0) 0%, rgba(79, 89, 137, 1) 50%, rgba(79, 89, 137, 0) 100%);
+}
+
+/* ==================== 
+   ROLL COLORS (chat cards, Tag Team Roll and Group Roll)
+   ==================== */
+
+.chat-message,
+:is(.tag-team-dialog, .group-roll-dialog) {
+  --enhancedUI-color-roll-tint: transparent;
+  --enhancedUI-color-roll: var(--enhancedUI-color-secondary);
+  --enhancedUI-color-roll-transparent: rgba(143, 156, 217, 0.2);
+  --enhancedUI-color-roll-border: var(--enhancedUI-color-background-resourceHover);
+  --enhancedUI-color-roll-background: var(--enhancedUI-color-background-dark);
+  --enhancedUI-color-roll-background-dark: #0d0f18;
+}
+
+.chat-message.hope,
+:is(.tag-team-dialog, .group-roll-dialog) .hope,
+.tag-team-dialog:has(.team-member-container:nth-child(1) .hope):has(.select-roll-button:nth-child(1) .fa-circle-check) .results-container,
+.tag-team-dialog:has(.team-member-container:nth-child(2) .hope):has(.select-roll-button:nth-child(2) .fa-circle-check) .results-container {
+  --enhancedUI-color-roll-tint: var(--golden-bg);
+  --enhancedUI-color-roll: var(--enhancedUI-color-tertiary);
+  --enhancedUI-color-roll-transparent: rgba(243, 194, 103, 0.2);
+  --enhancedUI-color-roll-border: rgba(243, 194, 103, 0.3);
+  --enhancedUI-color-roll-background: linear-gradient(45deg, #412402, #331504);
+  --enhancedUI-color-roll-background-dark: rgb(37 13 1 / 30%);
+}
+
+.chat-message.fear,
+:is(.tag-team-dialog, .group-roll-dialog) .fear,
+.tag-team-dialog:has(.team-member-container:nth-child(1) .fear):has(.select-roll-button:nth-child(1) .fa-circle-check) .results-container,
+.tag-team-dialog:has(.team-member-container:nth-child(2) .fear):has(.select-roll-button:nth-child(2) .fa-circle-check) .results-container {
+  --enhancedUI-color-roll-tint: var(--chat-blue-bg);
+  --enhancedUI-color-roll: #8f87ee;
+  --enhancedUI-color-roll-transparent: rgba(143, 135, 238, 0.2);
+  --enhancedUI-color-roll-border: rgba(155, 139, 201, 0.3);
+  --enhancedUI-color-roll-background: linear-gradient(45deg, #5c207b, #030116);
+  --enhancedUI-color-roll-background-dark: rgba(8, 0, 18, 0.3);
+}
+
+.chat-message.critical,
+:is(.tag-team-dialog, .group-roll-dialog) .critical,
+.tag-team-dialog:has(.team-member-container:nth-child(1) .critical):has(.select-roll-button:nth-child(1) .fa-circle-check) .results-container,
+.tag-team-dialog:has(.team-member-container:nth-child(2) .critical):has(.select-roll-button:nth-child(2) .fa-circle-check) .results-container {
+  --enhancedUI-color-roll-tint: var(--chat-purple-bg);
+  --enhancedUI-color-roll: #f9b58c;
+  --enhancedUI-color-roll-transparent: rgb(249 130 130 / 20%);
+  --enhancedUI-color-roll-border: rgb(205 132 94 / 30%);
+  --enhancedUI-color-roll-background: linear-gradient(45deg, #7b2500, #2d0000);
+  --enhancedUI-color-roll-background-dark: rgb(33 0 0 / 30%);
+  /* Particles: just lit, burning and burning out (also the heat glow) */
+  --enhancedUI-color-ember-hot: #ffe29a;
+  --enhancedUI-color-ember-warm: #ff9a3d;
+  --enhancedUI-color-ember-cool: #ff5426;
+  --enhancedUI-opacity-ember: 0.15;
+  --enhancedUI-opacity-ember-burst: 0.3;
 }
 
 /* ==================== 

@@ -1,4 +1,4 @@
-<div class="minisheet character">
+<div class="minisheet character {{#if compact}}compact-layout{{/if}}">
 
     <div class="effects-bar-container"></div>
     <div class="effects-window-container">
@@ -29,6 +29,10 @@
     .portrait for the same mask-image reason, and because a beastform
     portrait turns off pointer-events on .portrait entirely. --}}
     <div class="effect-resources" hidden></div>
+
+    {{#if compact}}
+    {{> "modules/daggerheart-enhanced-ui/templates/components/minisheet-overlay.hbs" value=document.system.evasion label="DAGGERHEART.GENERAL.evasion"}}
+    {{/if}}
 
     <div class="character-information">
         <div class="header-details">
@@ -98,6 +102,7 @@
             </div>
 
 
+            {{#unless compact}}
             <div class="values-row">
 
                 {{!-- EVASION --}}
@@ -130,7 +135,10 @@
                 </div>
 
             </div>
+            {{/unless}}
 
+
+            <div class="resources-traits-row">
 
             <div class="resources-row">
                 {{!-- HIT POINTS --}}
@@ -236,6 +244,8 @@
                     </span>
                 </div>
                 {{/each}}
+            </div>
+
             </div>
 
         </div>

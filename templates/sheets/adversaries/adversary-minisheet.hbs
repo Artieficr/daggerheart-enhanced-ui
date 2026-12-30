@@ -1,4 +1,4 @@
-<div class="minisheet adversary">
+<div class="minisheet adversary {{#if compact}}compact-layout{{/if}}">
 
     <div class="effects-bar-container"></div>
     <div class="effects-window-container">
@@ -14,16 +14,23 @@
         {{/if}}
     </div>
 
+    {{#if compact}}
+    {{> "modules/daggerheart-enhanced-ui/templates/components/minisheet-overlay.hbs" value=document.system.difficulty label="DAGGERHEART.ACTORS.Adversary.FIELDS.difficulty.label" hideValue=(not source.system.difficulty)}}
+    {{/if}}
+
     <div class="character-information">
         <div class="header-details">
 
+            {{#unless compact}}
             <div class="values-row">
 
-                {{!-- DIFFICULTY --}}
+                {{!-- DIFFICULTY, only when it's set --}}
+                {{#if source.system.difficulty}}
                 <div class="values-container difficulty">
                     <h3>{{localize 'DAGGERHEART.ACTORS.Adversary.FIELDS.difficulty.label'}}</h3>
                     <span class="value-number">{{document.system.difficulty}}</span>
                 </div>
+                {{/if}}
 
                 {{!-- THRESHOLDS --}}
                 <div class="values-container thresholds">
@@ -54,7 +61,10 @@
                 </div>
 
             </div>
+            {{/unless}}
 
+
+            <div class="resources-traits-row">
 
             <div class="resources-row">
                 {{!-- HIT POINTS --}}
@@ -113,23 +123,44 @@
 
             </div>
 
+            {{#if compact}}
+            <div class="tab-button-container">
+                <div class="tab-button">
+                    <h3>{{localize "DAGGERHEART.GENERAL.Tabs.features"}}</h3>
+                </div>
+                <div class="values-container reaction" data-action="reactionRoll">
+                    <h3>{{localize "DAGGERHEART.GENERAL.reactionRoll"}}</h3>
+                </div>
+            </div>
+            {{/if}}
+
+            </div>
+
+            {{#if (or attack (not compact))}}
             <div class="values-row attack">
 
                 {{!-- ATTACK --}}
+                {{#if attack}}
                 <div class="values-container attack-bonus">
-                    <span class="value-number">+{{document.system.attackBonus}}</span>
+                    <span class="value-number">{{attackBonus}}</span>
                 </div>
                 
                 {{> "modules/daggerheart-enhanced-ui/templates/components/card-actor-attack.hbs"}}
                 
+                {{#unless compact}}
                 <span class="separator"></span>
+                {{/unless}}
+                {{/if}}
 
                 {{!-- REACTION ROLL --}}
+                {{#unless compact}}
                 <div class="values-container reaction" data-action="reactionRoll">
                     <h3>{{localize "DAGGERHEART.GENERAL.reactionRoll"}}</h3>
                 </div>
+                {{/unless}}
 
             </div>
+            {{/if}}
 
         </div>
 
@@ -138,6 +169,9 @@
     <div class="favorites-window-container">
         <div class="favorites-window">
             <div class="features-container">
+                {{#each pools}}
+                {{> "modules/daggerheart-enhanced-ui/templates/components/card-pool.hbs"}}
+                {{/each}}
                 {{#each adversaryFeatures as |featureData|}}
                 {{> "modules/daggerheart-enhanced-ui/templates/components/card-npc-features.hbs"}}
                 {{/each}}

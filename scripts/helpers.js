@@ -43,6 +43,9 @@ export async function preloadHandlebarsTemplates() {
     "modules/daggerheart-enhanced-ui/templates/sheets/adversaries/tabs/adversary-effects.hbs",
     "modules/daggerheart-enhanced-ui/templates/sheets/adversaries/tabs/adversary-notes.hbs",
     "modules/daggerheart-enhanced-ui/templates/sheets/adversaries/adversary-minisheet.hbs",
+    // NPC templates
+    "modules/daggerheart-enhanced-ui/templates/sheets/npcs/npc-sheet-main.hbs",
+    "modules/daggerheart-enhanced-ui/templates/sheets/npcs/npc-sheet-sidebar.hbs",
     // Environment templates
     "modules/daggerheart-enhanced-ui/templates/sheets/environments/environment-sheet-main.hbs",
     "modules/daggerheart-enhanced-ui/templates/sheets/environments/main/environment-header.hbs",
@@ -68,6 +71,8 @@ export async function preloadHandlebarsTemplates() {
     "modules/daggerheart-enhanced-ui/templates/components/effects-panel.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/card-actor-attack.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/card-npc-features.hbs",
+    "modules/daggerheart-enhanced-ui/templates/components/card-pool.hbs",
+    "modules/daggerheart-enhanced-ui/templates/components/card-colossus-part.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/compact-card-weapon.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/compact-card-armor.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/compact-card-domains.hbs",
@@ -75,6 +80,7 @@ export async function preloadHandlebarsTemplates() {
     "modules/daggerheart-enhanced-ui/templates/components/compact-card-item.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/divider.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/minisheet-actor-picker.hbs",
+    "modules/daggerheart-enhanced-ui/templates/components/minisheet-overlay.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/res-dice.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/res-die.hbs",
     "modules/daggerheart-enhanced-ui/templates/components/res-hope.hbs",
@@ -432,13 +438,35 @@ export async function rollActorAttackDamage(event, actor, action = actor?.system
 
 async function runDamageOnly(event, action, performingActor) {
   if (!action?.prepareConfig || !performingActor) return;
-  const config = action.prepareConfig(event);
-  config.effects = await game.system.api.data.actions.actionsTypes.base.getActionRelevantEffects(
-    action.getRollData(),
-    performingActor,
-  );
+  const config = await action.prepareConfig(event);
+  if (!config) return;
+  config.roll = null;
   config.hasRoll = false;
   return action.workflow.get("damage")?.execute(config, null, true);
+}
+
+// ─── ACTOR ATTACK ────────────────────────────────────────────────────────────
+
+/**
+ * Display data for an adversary's or companion's standard attack. Both the attack and its main damage can be null
+ * (e.g. colossus frameworks have no attack at all).
+ * @param {object|null} attack
+ */
+export function getActorAttackContext(attack) {
+  const main = attack?.damage?.main;
+  return {
+    attack: attack ?? null,
+    attackBonus: formatAttackBonus(attack?.roll?.bonus),
+    attackDamage: main ? attack.getDamageFormula() : "",
+    attackDamageType: [...(main?.type ?? [])],
+  };
+}
+
+/** The bonus is a formula field: empty, a signed number, or an expression. */
+function formatAttackBonus(bonus) {
+  if (!bonus) return "+0";
+  if (!Number.isNumeric(bonus)) return `+${bonus}`;
+  return Number(bonus) < 0 ? `${Number(bonus)}` : `+${Number(bonus)}`;
 }
 
 // ─── WEAPON DAMAGE ───────────────────────────────────────────────────────────
@@ -743,17 +771,27 @@ export async function prepareActorEffectsData(actor) {
       relativeTo: effect,
     });
 
-    return { item: effect, infoTags, resourceTags, enrichedDescription };
+    return { item: effect, infoTags, resourceTags, enrichedDescription, suppressedMessage: getSuppressedMessage(effect) };
   };
 
-  const allEffects = Array.from(actor.allApplicableEffects());
-  const activeEffects = allEffects.filter((e) => !e.disabled);
-  const inactiveEffects = allEffects.filter((e) => e.disabled);
+  // Effects of unequipped gear are left out entirely, as on the system's own sheets.
+  const allEffects = Array.from(actor.allApplicableEffects()).filter(
+    (e) => !e.isSuppressed || !e.transfer || e.parent?.system?.equipped !== false,
+  );
+  const activeEffects = allEffects.filter((e) => e.active);
+  const inactiveEffects = allEffects.filter((e) => !e.active);
 
   return {
     activeEffects: await Promise.all(activeEffects.map(createEffectData)),
     inactiveEffects: await Promise.all(inactiveEffects.map(createEffectData)),
   };
+}
+
+/** Why an enabled effect isn't applying (e.g. an unmet condition), or null when it applies or is switched off. */
+function getSuppressedMessage(effect) {
+  if (effect.disabled || !effect.isSuppressed) return null;
+  const conditionsMet = effect.system.testConditionals(effect.actor?.getRollData());
+  return game.i18n.localize(`DAGGERHEART.UI.Tooltip.suppressedEffect.${conditionsMet ? "general" : "invalid"}`);
 }
 
 /** True when a prepareActorEffectsData() entry is a status/condition (e.g. "Stunned") rather than a plain feature-driven effect. */
@@ -762,6 +800,57 @@ export function isStatusEffectData(effectData) {
 }
 
 // ─── GM NOTES ────────────────────────────────────────────────────────────────
+
+/** Card data for the features of an adversary, environment or NPC. */
+export async function prepareNPCFeatures(actor, items) {
+  return Promise.all(
+    items.map(async (item) => {
+      let fearCost = 0;
+      let usesData = null;
+
+      if (item.system.actions) {
+        for (const action of item.system.actions) {
+          if (action.cost) {
+            for (const cost of action.cost) {
+              if (cost.key === "fear") {
+                fearCost = Math.max(fearCost, cost.value);
+              }
+            }
+          }
+          if (action.uses && action.uses.max && !usesData) {
+            const max = parseInt(action.uses.max);
+            usesData = {
+              current: action.uses.value,
+              max,
+              remaining: max - action.uses.value,
+              recovery: action.uses.recovery,
+              actionId: action._id,
+            };
+          }
+        }
+      }
+
+      const enrichedDescription = await foundry.applications.ux.TextEditor.enrichHTML(item.system.description, { relativeTo: item, rollData: actor.getRollData() });
+      const enrichedGMNotes = await enrichGMNotes(item);
+
+      const tags = [
+        {
+          label: game.i18n.localize(`DAGGERHEART.CONFIG.FeatureForm.${item.system.featureForm}`),
+          tagClass: "tag-blue",
+        },
+      ];
+
+      return {
+        item,
+        tags,
+        fearCost,
+        usesData,
+        enrichedDescription,
+        enrichedGMNotes,
+      };
+    }),
+  );
+}
 
 /**
  * Enriched HTML for an item's GM-only notes field (system.gmNotes — every
@@ -776,6 +865,39 @@ export async function enrichGMNotes(item) {
 }
 
 // ─── INVENTORY ───────────────────────────────────────────────────────────────
+
+/**
+ * Names and descriptions of a weapon's or armor's features (homebrew ones included), with enrichers such as
+ * @Lookup and @Resolve filled in from the item.
+ */
+async function getItemFeatures(item) {
+  const key = item.type === "armor" ? "armorFeatures" : "weaponFeatures";
+  const homebrew = game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Homebrew)?.itemFeatures?.[key] ?? {};
+  const rollData = item.getRollData();
+
+  const features = await Promise.all(
+    (item.system[key] ?? []).map(async ({ value }) => {
+      const config = homebrew[value] ?? CONFIG.DH.ITEM[key][value];
+      if (!config) return null;
+      const description = value in homebrew ? (config.description ?? "") : game.i18n.localize(config.description);
+      return {
+        name: game.i18n.localize(config.label ?? config.name),
+        description: await foundry.applications.ux.TextEditor.implementation.enrichHTML(description, { relativeTo: item, rollData }),
+      };
+    }),
+  );
+  return features.filter(Boolean);
+}
+
+/**
+ * Announces a completed item transfer. The system's transferItem resolves to an array only when it moved the item
+ * itself; cancelled, refused and GM-relayed transfers resolve to something else and stay silent.
+ */
+export function notifyItemTransfer(result, item, source, target) {
+  if (!Array.isArray(result) || !result.length || !source || source === target) return;
+  const key = source.type === "party" ? "transferredFrom" : "transferredTo";
+  ui.notifications.info(game.i18n.format(`daggerheart-enhanced-ui.notifications.${key}`, { item: item.name, source: source.name, target: target.name }));
+}
 
 /**
  * Shapes an actor's weapons/armors/consumables/loot into the row data the
@@ -814,20 +936,7 @@ export async function prepareActorInventoryData(actor) {
     const rollData = item.getRollData?.() ?? {};
     const damage = formatWeaponDamageDisplay(attack, { rollData });
 
-    const homebrewWeaponFeatures = game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Homebrew)?.itemFeatures?.weaponFeatures ?? {};
-    const allWeaponFeatures = { ...CONFIG.DH.ITEM.weaponFeatures, ...homebrewWeaponFeatures };
-    const homebrewWeaponKeys = new Set(Object.keys(homebrewWeaponFeatures));
-    const features = (item.system.weaponFeatures || []).flatMap((wf) => {
-      const config = allWeaponFeatures[wf.value];
-      if (!config) return [];
-      const isHomebrew = homebrewWeaponKeys.has(wf.value);
-      return [
-        {
-          name: game.i18n.localize(config.label ?? config.name),
-          description: isHomebrew ? (config.description ?? "") : game.i18n.localize(config.description),
-        },
-      ];
-    });
+    const features = await getItemFeatures(item);
 
     const tags = [
       {
@@ -858,20 +967,7 @@ export async function prepareActorInventoryData(actor) {
   const createArmorData = async (item) => {
     const base = await createBaseData(item);
 
-    const homebrewArmorFeatures = game.settings.get(CONFIG.DH.id, CONFIG.DH.SETTINGS.gameSettings.Homebrew)?.itemFeatures?.armorFeatures ?? {};
-    const allArmorFeatures = { ...CONFIG.DH.ITEM.armorFeatures, ...homebrewArmorFeatures };
-    const homebrewArmorKeys = new Set(Object.keys(homebrewArmorFeatures));
-    const features = (item.system.armorFeatures || []).flatMap((af) => {
-      const config = allArmorFeatures[af.value];
-      if (!config) return [];
-      const isHomebrew = homebrewArmorKeys.has(af.value);
-      return [
-        {
-          name: game.i18n.localize(config.label ?? config.name),
-          description: isHomebrew ? (config.description ?? "") : game.i18n.localize(config.description),
-        },
-      ];
-    });
+    const features = await getItemFeatures(item);
 
     const tags = [
       {

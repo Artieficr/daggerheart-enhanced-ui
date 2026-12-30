@@ -1,0 +1,39 @@
+{{!-- Compact minisheets only: what the expanded layout shows in its values row, laid over the portrait. --}}
+<div class="minisheet-overlay">
+
+    {{#if hideValue}}
+    <span></span> {{!-- keeps the thresholds at the bottom --}}
+    {{else}}
+    <div class="values-container portrait-value">
+        <span class="value-number">{{value}}</span>
+        <h3>{{localize label}}</h3>
+    </div>
+    {{/if}}
+
+    {{#if weaponIcons}}
+    <div class="equipment-container">
+        {{#each weaponIcons as |weapon|}}
+        <div class="equipment-icon" data-action="useItem" data-item-uuid="{{weapon.uuid}}" data-tooltip-text="{{weapon.name}}">
+            <img class="icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+            <img class="dice-roll" src="systems/daggerheart/assets/icons/dice/duality/DualityBW.svg" alt="2d12" />
+        </div>
+        {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if document.system.resources.hitPoints.max}}
+    <div class="values-container thresholds">
+        <h3 class="threshold-damage" data-action="modifyResource"
+            data-resource="system.resources.hitPoints.value" data-amount="1">{{localize "DAGGERHEART.ACTORS.Party.Thresholds.minor"}}</h3>
+        <span class="value-number">{{document.system.damageThresholds.major}}</span>
+
+        <h3 class="threshold-damage" data-action="modifyResource"
+            data-resource="system.resources.hitPoints.value" data-amount="2">{{localize "DAGGERHEART.ACTORS.Party.Thresholds.major"}}</h3>
+        <span class="value-number">{{document.system.damageThresholds.severe}}</span>
+
+        <h3 class="threshold-damage" data-action="modifyResource"
+            data-resource="system.resources.hitPoints.value" data-amount="3">{{localize "DAGGERHEART.ACTORS.Party.Thresholds.severe"}}</h3>
+    </div>
+    {{/if}}
+
+</div>

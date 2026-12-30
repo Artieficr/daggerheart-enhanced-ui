@@ -16,21 +16,44 @@ import {
   toggleActorResource,
   toggleCardDescription,
 } from "../../helpers.js";
-import { collapsedTransform } from "./minisheet-position.js";
+import { isMinisheetShown, slideMinisheetOut, keepsMacrobar, placeMinisheets } from "./minisheet-position.js";
 import { selectPinnedActor, setFavoriteActor, pruneStaleFavorites } from "./minisheet-pin.js";
 
 export function hideMacrobar() {
   const hotbar = document.getElementById("hotbar");
-  if (hotbar) hotbar.style.display = "none";
-  removeReopenButton();
+  if (hotbar && !keepsMacrobar()) hotbar.style.display = "none";
 }
 
 export function showMacrobar() {
   const hotbar = document.getElementById("hotbar");
   if (!hotbar) return;
+  // Another minisheet still on screen keeps the bar's place
+  const inUse = [...document.querySelectorAll(".minisheet-transform-wrapper")].some((wrapper) => isMinisheetShown(wrapper.parentElement));
+  if (inUse && !keepsMacrobar()) return;
   hotbar.style.transition = "";
   hotbar.style.transform = "";
   hotbar.style.display = "";
+}
+
+/** Slides the macro bar back in once the minisheet that replaced it is out of view. */
+export function raiseMacrobar() {
+  const hotbar = document.getElementById("hotbar");
+  if (!hotbar || keepsMacrobar()) return;
+  hotbar.style.transition = "none";
+  hotbar.style.transform = "translateY(100%)";
+  hotbar.style.display = "";
+  hotbar.offsetHeight; // applies the starting position before animating
+  hotbar.style.transition = "transform 0.3s ease";
+  hotbar.style.transform = "translateY(0)";
+}
+
+/** Applies a change of the "Keep Macro Bar Visible" setting to the minisheet on screen. */
+export function refreshMacrobar() {
+  if (document.querySelector(".minisheet-transform-wrapper") && !isMinisheetCollapsed()) {
+    showMacrobar();
+    hideMacrobar();
+  }
+  placeMinisheets();
 }
 
 // ─── TOOLTIP PATCH & EFFECTS DISPLAY ─────────────────────────────────────────
@@ -144,26 +167,7 @@ export function attachTraitRollListeners(element, actor) {
       const attribute = el.dataset.attribute;
       if (!attribute) return;
 
-      const abilityLabel = game.i18n.localize(CONFIG.DH.ACTOR.abilities[attribute].label);
-      const config = {
-        event,
-        title: game.i18n.format("DAGGERHEART.UI.Chat.dualityRoll.abilityCheckTitle", { ability: abilityLabel }),
-        headerTitle: `${game.i18n.localize("DAGGERHEART.GENERAL.dualityRoll")}: ${actor.name}`,
-        effects: await game.system.api.data.actions.actionsTypes.base.getActionRelevantEffects(
-          { action: { actionType: "action", roll: { type: "trait", trait: attribute } } },
-          actor,
-        ),
-        roll: { trait: attribute, type: "trait" },
-        hasRoll: true,
-        actionType: "action",
-      };
-
-      const result = await actor.diceRoll(config);
-      if (!result) return;
-
-      const costResources = result.costs?.filter((x) => x.enabled).map((cost) => ({ ...cost, value: -cost.value, total: -cost.total })) || {};
-      config.resourceUpdates.addResources(costResources);
-      await config.resourceUpdates.updateResources();
+      await actor.rollTrait(attribute, { event });
     });
   });
 }
@@ -186,16 +190,10 @@ export function attachReactionRollListeners(element, actor) {
         event,
         title: game.i18n.localize("DAGGERHEART.GENERAL.reactionRoll"),
         headerTitle: game.i18n.localize("DAGGERHEART.ACTORS.Adversary.adversaryReactionRoll.headerTitle"),
-        effects: await game.system.api.data.actions.actionsTypes.base.getActionRelevantEffects(
-          { action: { actionType: "reaction", roll: {} } },
-          actor,
-        ),
         roll: { type: "trait" },
         actionType: "reaction",
-        hasRoll: true,
-        data: actor.getRollData(),
       };
-      actor.diceRoll(config);
+      await actor.diceRoll(config);
     });
   });
 }
@@ -352,7 +350,7 @@ export function isMinisheetCollapsed() {
 }
 
 export function setMinisheetCollapsed(value) {
-  game.user.setFlag("daggerheart-enhanced-ui", "minisheetCollapsed", value);
+  return game.user.setFlag("daggerheart-enhanced-ui", "minisheetCollapsed", value);
 }
 
 export function triggerMinisheetToggle() {
@@ -374,22 +372,35 @@ export function registerMinisheetKeybinding() {
 
 // ─── MINISHEET COLLAPSE ANIMATION ────────────────────────────────────────────
 
+/** Closes a minisheet, and any other on screen with it, such as the scene's environment above your character. */
 export function collapseMinisheet(element, onCollapsed) {
-  const height = element.offsetHeight;
   element.style.transition = "transform 0.3s ease";
-  element.style.transform = collapsedTransform(height);
+  slideMinisheetOut(element);
 
   setTimeout(() => {
-    if (onCollapsed) onCollapsed();
+    if (element.isConnected) onCollapsed?.();
   }, 300);
+
+  document.querySelectorAll(".toggle-minisheet.close").forEach((button) => {
+    if (isMinisheetShown(button.closest("#enhanced-ui-sheet"))) button.click();
+  });
 }
 
 // ─── REOPEN BUTTON ───────────────────────────────────────────────────────────
+// One button for every closed minisheet, so they reopen together.
 
-export function injectReopenButton(onReopen) {
-  removeReopenButton(); // always clean up before injecting
+let _reopenButton = null;
+const _reopeners = new Map(); // minisheet container → what reopens it
+
+// Changing macro pages rebuilds the macro bar's content, which takes the button out of it
+Hooks.on("renderHotbar", (hotbar) => {
+  if (_reopenButton) hotbar.element.appendChild(_reopenButton);
+});
+
+export function injectReopenButton(element, onReopen) {
+  _reopeners.set(element, onReopen);
   const hotbar = document.getElementById("hotbar");
-  if (!hotbar) return;
+  if (!hotbar || _reopenButton) return;
 
   const btn = document.createElement("button");
   btn.id = "minisheet-reopen-btn";
@@ -397,16 +408,35 @@ export function injectReopenButton(onReopen) {
   btn.dataset.tooltip = game.i18n.localize("daggerheart-enhanced-ui.minisheet.open");
   btn.innerHTML = `<i class="fa-solid fa-chevron-up"></i>`;
   hotbar.appendChild(btn); // inside #hotbar
+  _reopenButton = btn;
 
   btn.addEventListener("click", () => {
     setMinisheetCollapsed(false);
-    removeReopenButton();
-    onReopen();
+    const reopeners = [..._reopeners];
+    reopeners.forEach(([container]) => removeReopenButton(container));
+    reopeners.forEach(([, reopen]) => reopen());
   });
 }
 
-export function removeReopenButton() {
-  document.getElementById("minisheet-reopen-btn")?.remove();
+/** Forgets a minisheet that no longer needs reopening. The button goes away with the last one. */
+export function removeReopenButton(element) {
+  _reopeners.delete(element);
+  if (_reopeners.size) return;
+  _reopenButton?.remove();
+  _reopenButton = null;
+}
+
+/** Gives buttons what the same button does on the actor's full sheet. */
+export function attachSheetActionListeners(element, actor, actions) {
+  for (const name of actions) {
+    element.querySelectorAll(`[data-action="${name}"]`).forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const action = actor.sheet?.options.actions[name];
+        (action?.handler ?? action)?.call(actor.sheet, event, button);
+      });
+    });
+  }
 }
 
 // ─── FAVORITES WINDOW ────────────────────────────────────────────────────────
@@ -457,6 +487,7 @@ export function attachFavoritesListeners(element, actor, { isMinisheet = false }
   _attachUseItemListeners(element, actor);
   _attachRollDamageListeners(element, actor);
   _attachToggleEquipListeners(element, actor);
+  attachSheetActionListeners(element, actor, ["toggleItemReload", "toggleVersatileWeapon"]);
   attachUsesResourceListeners(element);
   attachSimpleResourceListeners(element);
   attachDieResourceListeners(element);

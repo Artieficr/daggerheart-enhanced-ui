@@ -10,9 +10,25 @@
         "name": "Theme Chat Cards",
         "hint": "Enables the styling of chat cards to match Enhanced UI's styling"
       },
+      "criticalParticles": {
+        "name": "Critical Particles",
+        "hint": "Shows a burst and floating fire embers on the chat card of a critical roll. Requires Theme Chat Cards."
+      },
       "enableMinisheet": {
         "name": "Enable Mini Sheets",
         "hint": "Enables the mini sheet displayed at the bottom of the screen while a token is selected"
+      },
+      "minisheetStyle": {
+        "name": "Mini Sheet Style",
+        "hint": "Compact is smaller: Evasion or Difficulty, damage thresholds and equipped weapons move onto the portrait. Applies to characters, companions and adversaries.",
+        "choices": {
+          "expanded": "Expanded",
+          "compact": "Compact"
+        }
+      },
+      "keepMacrobar": {
+        "name": "Keep Macro Bar Visible",
+        "hint": "Keeps Foundry's macro bar on screen while a mini sheet is open. The mini sheet sits beside the bar when there's room, and above it when there isn't. Turn this off to let the mini sheet replace the bar."
       },
       "minisheetScale": {
         "name": "Minisheet Scale",
@@ -150,7 +166,9 @@
       }
     },
     "common": {
-      "create": "Create"
+      "create": "Create",
+      "colossusNotInScene": "This part doesn't have a token in the scene",
+      "pool": "Pool"
     },
     "keybindings": {
       "toggleMinisheet": "Toggle minisheet open/closed"

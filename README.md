@@ -14,7 +14,7 @@ Alternative actor sheets with UI/UX improvements for Foundryborne's Daggerheart 
 ## Requirements
 
 - Foundry VTT v14 (minimum/verified)
-- The [Daggerheart](https://github.com/Foundryborne/daggerheart/) game system
+- The [Daggerheart](https://github.com/Foundryborne/daggerheart/) game system, version 2.14.0 or newer
 
 ## How To
 
@@ -49,12 +49,17 @@ This module incorporates code and assets from other projects, restyled to match 
 - Sidebar equipment and loadout cards functioning as shortcuts to the corresponding domain card or item on the main sheet when clicked.
 - Character description questions from DH's core rulebook sheets inside the Biography tab.
 - Optional setting that changes the default sidebar's Equipment and Loadout sections with a universal Quick Access section where you can drag anything, create dividers and organize it however you want.
-- Adversary, Environment, Companion and Party Sheets with similar style, layout and usability.
-- Mini Sheets for Characters, Adversaries, Parties and Companions at the bottom of the screen when their token is selected, with easily reachable resources, actions and features.
-- Changes to Foundryborne's default styling and chat cards.
+- Adversary, Environment, NPC, Companion and Party Sheets with similar style, layout and usability.
+- Mini Sheets for Characters, Adversaries, Environments, Parties and Companions at the bottom of the screen when their token is selected, with easily reachable resources, actions and features. Players also see their own character without a token, for theater of the mind scenes.
+- Expanded or Compact Mini Sheet style, with the option to keep Foundry's macro bar visible.
+- Rest, Tag Team and Group Roll buttons on the Party Mini Sheet.
+- Shared adversary pools on the Adversary Sheet and Mini Sheet.
+- Colossus adversaries with a list of their parts and a button to place them on the scene.
+- Reload and Versatile buttons on weapons.
+- Changes to Foundryborne's default styling and chat cards, with optional fire particles on critical rolls.
 - Visual fan of cards representing character features.
 - Improved countdown widget.
-- Party HP and stress overview.
+- Party HP and Stress overview for the GM: click a member to open their Mini Sheet, double click for the full sheet.
 
 # License
 

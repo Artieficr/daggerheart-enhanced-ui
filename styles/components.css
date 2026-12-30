@@ -218,6 +218,10 @@
   opacity: 0.25;
 }
 
+#enhanced-ui-sheet .card-controls .effect-suppressed {
+  color: #e8a33d;
+}
+
 #enhanced-ui-sheet .card-controls .delete-item {
   margin-right: var(--enhancedUI-spacing-tiny);
   transform: translateY(-1px);

@@ -1,7 +1,7 @@
 {
   "id": "daggerheart-enhanced-ui",
   "title": "Daggerheart: Enhanced UI",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -12,7 +12,7 @@
         "id": "daggerheart",
         "type": "system",
         "compatibility": {
-          "minimum": "2.9.0"
+          "minimum": "2.14.0"
         }
       }
     ]
@@ -57,6 +57,9 @@
     },
     {
       "src": "styles/environment.css"
+    },
+    {
+      "src": "styles/npc.css"
     },
     {
       "src": "styles/minisheets.css"

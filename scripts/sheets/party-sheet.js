@@ -7,6 +7,7 @@ import {
   dismissHoverTooltip,
   getPartyMemberPips,
   getSortedPartyMembers,
+  notifyItemTransfer,
   prepareActorInventoryData,
   resolveUnarmedAttack,
   resolveUsesUnarmed,
@@ -600,89 +601,38 @@ export function registerPartySheet() {
       const item = fromUuidSync(itemUuid);
       if (!item) return;
 
-      if (item.parent === this.document) {
-        EnhancedPartySheet.draggedItem = {
-          itemId: item.id,
-          actorId: this.document.id,
-          itemName: item.name,
-        };
-      }
-
-      const dragData = { type: "Item", uuid: item.uuid };
-      if (item.parent) {
-        dragData.actorId = item.parent.id;
-        dragData.data = item.toObject();
-      }
-
+      // No embedded `data`: Foundry would rebuild the item from it as an unowned copy, and the system's transfer
+      // needs the owned original.
+      const dragData = { ...item.toDragData(), originActor: this.document.uuid, originId: item.id };
       event.dataTransfer.setData("text/plain", JSON.stringify(dragData));
     }
 
     async _onDrop(event) {
+      event.stopPropagation();
+
+      // Sync, because the drag data can't be read again by super._onDrop once the event is over.
       const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
-      if (!data) return;
+      const item = data?.type === "Item" ? fromUuidSync(data.uuid, { strict: false }) : null;
+      if (item?.parent !== this.document) return super._onDrop(event);
 
-      if (data.type === "Item") {
-        const item = await fromUuid(data.uuid);
-        if (!item) return;
-
-        // Transfer from a character sheet onto the party sheet
-        if (item.parent && item.parent.type === "character") {
-          event.preventDefault();
-          event.stopPropagation();
-          const createdItems = await this.document.createEmbeddedDocuments("Item", [item.toObject()]);
-          if (createdItems?.length > 0) {
-            await item.parent.deleteEmbeddedDocuments("Item", [item.id]);
-            ui.notifications.info(game.i18n.format("daggerheart-enhanced-ui.notifications.transferredTo", { item: item.name, target: this.document.name }));
-          }
-          return false;
-        }
-
-        // Reorder within the party sheet
-        if (item.parent === this.document) {
-          event.preventDefault();
-          event.stopPropagation();
-          const dropTarget = event.target.closest(".card-wrapper");
-          if (!dropTarget) return;
-          const targetItem = await fromUuid(dropTarget.dataset.itemUuid);
-          if (!targetItem || targetItem === item || item.type !== targetItem.type) return;
-          const siblings = this.document.items.filter((i) => i.type === item.type).sort((a, b) => a.sort - b.sort);
-          siblings.splice(siblings.indexOf(item), 1);
-          siblings.splice(siblings.indexOf(targetItem), 0, item);
-          await this.document.updateEmbeddedDocuments(
-            "Item",
-            siblings.map((s, i) => ({ _id: s.id, sort: (i + 1) * 100000 })),
-          );
-          return false;
-        }
-
-        event.preventDefault();
-        event.stopPropagation();
-        await this.document.createEmbeddedDocuments("Item", [item.toObject()]);
-        return false;
-      }
-
-      if (data.type === "Actor") {
-        const actor = data.uuid ? await fromUuid(data.uuid) : game.actors.get(data.id);
-        if (actor) return this._onDropActor(event, actor);
-      }
+      // Reorder within the party sheet
+      const targetUuid = event.target.closest(".card-wrapper")?.dataset.itemUuid;
+      const targetItem = targetUuid ? await fromUuid(targetUuid) : null;
+      if (!targetItem || targetItem === item || item.type !== targetItem.type) return;
+      const siblings = this.document.items.filter((i) => i.type === item.type).sort((a, b) => a.sort - b.sort);
+      siblings.splice(siblings.indexOf(item), 1);
+      siblings.splice(siblings.indexOf(targetItem), 0, item);
+      await this.document.updateEmbeddedDocuments(
+        "Item",
+        siblings.map((s, i) => ({ _id: s.id, sort: (i + 1) * 100000 })),
+      );
     }
 
-    async _onDropActor(event, document) {
-      const ALLOWED = ["character", "companion", "adversary"];
-
-      if (document && ALLOWED.includes(document.type)) {
-        const currentUuids = this.document.system.partyMembers.map((x) => x.uuid);
-        if (currentUuids.includes(document.uuid)) {
-          return ui.notifications.warn(game.i18n.localize("DAGGERHEART.UI.Notifications.duplicateCharacter"));
-        }
-        await this.document.update({
-          "system.partyMembers": [...currentUuids, document.uuid],
-        });
-      } else {
-        ui.notifications.warn(game.i18n.localize("DAGGERHEART.UI.Notifications.onlyCharactersInPartySheet"));
-      }
-
-      return null;
+    async _onDropItem(event, item) {
+      const source = item.actor;
+      const result = await super._onDropItem(event, item);
+      notifyItemTransfer(result, item, source, this.document);
+      return result;
     }
 
     // ─── Lifecycle ────────────────────────────────────────────────────────────
@@ -702,33 +652,6 @@ export function registerPartySheet() {
     types: ["party"],
     makeDefault: true,
     label: "DH Enhanced UI",
-  });
-
-  EnhancedPartySheet.draggedItem = null;
-
-  Hooks.on("preCreateItem", async (item, data, options, userId) => {
-    if (!EnhancedPartySheet.draggedItem) return;
-    if (userId !== game.user.id) return;
-
-    const dragData = EnhancedPartySheet.draggedItem;
-
-    if (item.parent?.type === "character" && item.parent?.id !== dragData.actorId) {
-      setTimeout(async () => {
-        const sourceActor = game.actors.get(dragData.actorId);
-        if (sourceActor) {
-          const sourceItem = sourceActor.items.get(dragData.itemId);
-          if (sourceItem) {
-            await sourceActor.deleteEmbeddedDocuments("Item", [dragData.itemId]);
-            ui.notifications.info(game.i18n.format("daggerheart-enhanced-ui.notifications.transferredFrom", { item: dragData.itemName, source: sourceActor.name }));
-          }
-        }
-        EnhancedPartySheet.draggedItem = null;
-      }, 50);
-    }
-  });
-
-  document.addEventListener("dragend", () => {
-    EnhancedPartySheet.draggedItem = null;
   });
 
   Hooks.on("updateActor", (actor) => {
